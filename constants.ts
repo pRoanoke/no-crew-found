@@ -126,10 +126,6 @@ export const EXPERIENCED_MANIPULATOR_CODE = `
 // MANIPULATOR CONTROL SYSTEM
 // STATUS: OFFLINE. NO FIRMWARE DETECTED.
 //
-// API REFERENCE:
-// manipulator.sensor() -> Returns array of {x, y, type, id}
-// await manipulator.grab({x, y}) -> Moves arm and grabs item. Returns boolean.
-//
 // TODO: Implement search and retrieval logic.
 `.trim();
 
@@ -146,10 +142,28 @@ if (detected && detected.length > 0) {
 }
 `.trim();
 
-export const DEFAULT_BOT_CODE_RECRUIT = `// UNIT MALFUNCTION DETECTED
-// AUTOMATED NAVIGATION OFFLINE.
-//
-// TASK: Use Manual Override (Inspect Bot) to reach the corridor.
+export const DEFAULT_BOT_CODE_RECRUIT = `// UNIT: ALPHA
+// STATUS: AWAITING INPUT
+// MISSION: REFUEL ENGINE
+
+// COMMANDER: I need instructions to move fuel to the Engine Room.
+// The Engine Room is to the WEST (Left).
+
+// --- STEP 1: PICK UP FUEL ---
+// I am currently standing on the Buffer tile.
+// Command me to take the items here.
+// Hint: await bot.take();
+
+// --- STEP 2: TRAVEL TO ENGINE ---
+// I need to move 'left' about 4 or 5 times to reach the engine.
+// Remember: Movement takes time, so use 'await'.
+// Hint: await bot.move('left');
+
+// --- STEP 3: DEPOSIT FUEL ---
+// Once I am there, drop the payload.
+// Hint: await bot.drop();
+
+// (Click "RUN" to test your code!)
 `.trim();
 
 export const DEFAULT_BOT_CODE_EXP = `
@@ -168,35 +182,15 @@ export const DEFAULT_BOT_CODE_EXP = `
 
 export const DEFAULT_GLOBAL_CODE = `
 // Shared Library
-// Functions defined here are available to all Bots and the Manipulator.
+// ============================================
+// Any function or variable you define here 
+// will be available to ALL Bots and the Manipulator.
+// ============================================
 
-function getDistance(p1, p2) {
-  const dx = p1.x - p2.x;
-  const dy = p1.y - p2.y;
-  return Math.sqrt(dx*dx + dy*dy);
-}
-
-// Returns true if the entity's inventory is full
-function isFull(entity) {
-  return entity.carry >= entity.capacity;
-}
-
-// Returns true if the entity has any items
-function hasItems(entity) {
-  return entity.carry > 0;
-}
-
-// Find the closest item from a list
-function findClosest(entity, items) {
-  let min = Infinity;
-  let closest = null;
-  for (const item of items) {
-     const d = getDistance(entity, item);
-     if (d < min) {
-       min = d;
-       closest = item;
-     }
-  }
-  return closest;
-}
+// Example:
+// function getDistance(a, b) {
+//   const dx = a.x - b.x;
+//   const dy = a.y - b.y;
+//   return Math.sqrt(dx*dx + dy*dy);
+// }
 `.trim();

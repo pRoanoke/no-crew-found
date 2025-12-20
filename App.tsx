@@ -4,12 +4,17 @@ import GameCanvas from './components/GameCanvas';
 import CodeEditor from './components/CodeEditor';
 import Console from './components/Console';
 import GameModals from './components/GameModals';
+import MainMenu from './components/MainMenu';
 import { GameEngine } from './services/GameEngine';
+import { audioManager } from './services/AudioManager';
 import { LogEntry, Bot, ModalType, Manipulator, Toast } from './types';
-import { MAX_FUEL_CAPACITY } from './constants';
+import { MAX_FUEL_CAPACITY, CANVAS_WIDTH, CANVAS_HEIGHT } from './constants';
 
 const App: React.FC = () => {
   const engineRef = useRef<GameEngine>(new GameEngine());
+  
+  // Game State
+  const [gameState, setGameState] = useState<'MENU' | 'PLAYING'>('MENU');
   
   const [credits, setCredits] = useState(0);
   const [fuel, setFuel] = useState(MAX_FUEL_CAPACITY);
@@ -20,11 +25,18 @@ const App: React.FC = () => {
   const [globalCode, setGlobalCode] = useState(engineRef.current.state.globalCode);
   const [bufferStackLevel, setBufferStackLevel] = useState(0);
   const [showTutorialBasics, setShowTutorialBasics] = useState(false);
+  const [firstBotFound, setFirstBotFound] = useState(false);
   
+  // Canvas State (Lifted)
   const [zoom, setZoom] = useState(1.0);
+  const [panOffset, setPanOffset] = useState({ x: -384, y: 0 }); // Default centered view
+  
   const [showSensor, setShowSensor] = useState(false);
   const [paused, setPaused] = useState(false);
   const [pauseRequested, setPauseRequested] = useState(false);
+
+  // Audio State
+  const [volumeSettings, setVolumeSettings] = useState({ music: 0.5, sfx: 0.5 });
 
   const [activeTab, setActiveTab] = useState<string>('manipulator');
 
@@ -38,9 +50,13 @@ const App: React.FC = () => {
   
   const [activeToast, setActiveToast] = useState<Toast | null>(null);
 
+  // Track pause state before opening menu to restore correctly
+  const wasPausedBeforeMenuRef = useRef(false);
+
   useEffect(() => {
     const engine = engineRef.current;
     
+    // Initial sync
     setCredits(engine.state.credits);
     setFuel(engine.state.fuel);
     setBots([...engine.state.bots]);
@@ -50,11 +66,10 @@ const App: React.FC = () => {
     setBufferStackLevel(engine.state.bufferStackLevel);
     setPaused(engine.state.paused);
     setShowTutorialBasics(engine.state.flags.showTutorialBasics);
-
-    if (!engine.state.flags.tutorialComplete) {
-       setModalType('WELCOME');
-       engine.setPaused(true);
-    }
+    setFirstBotFound(engine.state.flags.firstBotFound);
+    
+    // Pause initially if in menu
+    engine.setPaused(true);
 
     engine.setLogCallback((newLogs) => setLogs([...newLogs]));
     engine.setCreditsCallback((newCredits) => {
@@ -85,12 +100,99 @@ const App: React.FC = () => {
         setManipulator({...engine.state.manipulator});
         setBufferStackLevel(engine.state.bufferStackLevel);
         setShowTutorialBasics(engine.state.flags.showTutorialBasics);
+        setFirstBotFound(engine.state.flags.firstBotFound);
         if (engine.state.manipulatorCode !== manipulatorCode) {
             setManipulatorCode(engine.state.manipulatorCode);
         }
     }, 500);
     return () => clearInterval(syncInterval);
   }, [manipulatorCode]); 
+
+  // Initialize Audio
+  useEffect(() => {
+      audioManager.setMusicVolume(volumeSettings.music);
+      audioManager.setSfxVolume(volumeSettings.sfx);
+      audioManager.playMusic(); // Will fail silently until user interaction
+  }, [volumeSettings]);
+
+  // Handle SFX Trigger events from GameEngine
+  useEffect(() => {
+      const handleSfx = (e: any) => {
+          const { id, x, y } = e.detail;
+          
+          // Calculate Spatial Volume
+          // Center of camera in world space
+          const camCenterX = -panOffset.x + (CANVAS_WIDTH / 2); // Approximate center based on pan logic
+          const camCenterY = -panOffset.y + (CANVAS_HEIGHT / 2);
+          
+          const dx = x - camCenterX;
+          const dy = y - camCenterY;
+          const dist = Math.sqrt(dx*dx + dy*dy);
+          
+          // Max audible distance (e.g. 1000 pixels)
+          const maxDist = 1200; 
+          
+          // Louder when zoomed in? User said "zoomed out it's less loud"
+          // So volume scales with Zoom factor directly
+          let vol = Math.max(0, 1 - (dist / maxDist));
+          
+          // Combine with Zoom factor (capped at 1.5x boost for high zoom)
+          vol = vol * Math.min(1.5, zoom); 
+          
+          audioManager.playSfx(id, vol);
+      };
+
+      window.addEventListener('sfx-trigger', handleSfx);
+      return () => window.removeEventListener('sfx-trigger', handleSfx);
+  }, [panOffset, zoom]);
+
+  // Handlers for Pause Menu Logic
+  const openPauseMenu = () => {
+      wasPausedBeforeMenuRef.current = engineRef.current.state.paused;
+      engineRef.current.setPaused(true);
+      setModalType('PAUSE_MENU');
+  };
+
+  const closePauseMenu = () => {
+      // Restore previous state. If it was paused, keep paused. If running, resume.
+      engineRef.current.setPaused(wasPausedBeforeMenuRef.current);
+      setModalType('NONE');
+  };
+
+  // Global Keyboard Shortcuts
+  useEffect(() => {
+      const handleKeyDown = (e: KeyboardEvent) => {
+          if (gameState !== 'PLAYING') return;
+
+          // Ignore if user is typing in the code editor
+          const tag = (e.target as HTMLElement).tagName;
+          if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+
+          // Space trigger removed to prevent conflicts
+          
+          if (e.code === 'Escape') {
+              if (modalType === 'NONE') {
+                  openPauseMenu();
+              } else if (modalType === 'PAUSE_MENU') {
+                  closePauseMenu();
+              } else if (modalType === 'SETTINGS') {
+                  // Go back to pause menu or close depending on context
+                  // For simplicity, close settings
+                  setModalType('NONE'); 
+                  // If we were in pause menu, maybe go back there? 
+                  // But standard UX often just closes.
+                  // Since we usually access settings from Pause Menu, lets assume we want to stay paused?
+                  // Let's just restore previous state via closePauseMenu logic if we want to resume
+              } else {
+                  // If another modal is open, close it (e.g. Inspector)
+                  setModalType('NONE');
+              }
+          }
+      };
+
+      window.addEventListener('keydown', handleKeyDown);
+      return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [gameState, modalType, paused]);
 
   useEffect(() => {
      const handleUpgradeEvent = (e: any) => {
@@ -115,12 +217,9 @@ const App: React.FC = () => {
 
      const handleBotDiscovered = (e: any) => {
          const id = e.detail?.id;
-         // Refresh bots immediately so the new tab shows up
          setBots([...engineRef.current.state.bots]);
          if (id) {
              setActiveTab(id);
-             // Note: Documentation opening is now handled by the Modal close event
-             // to ensure the user reads the discovery text first.
          }
      }
 
@@ -189,11 +288,6 @@ const App: React.FC = () => {
     }
   };
 
-  const handleStep = () => {
-    setPaused(false);
-    engineRef.current.stepAction();
-  };
-
   const startResizing = () => {
     setIsResizing(true);
     document.body.style.userSelect = 'none'; 
@@ -209,7 +303,7 @@ const App: React.FC = () => {
   const resize = (e: MouseEvent) => {
     if (isResizing) {
       const newWidth = window.innerWidth - e.clientX;
-      const minW = 400; // Increased to prevent button cutoff
+      const minW = 400; 
       const maxW = window.innerWidth * 0.8; 
       
       if (newWidth > minW && newWidth < maxW) {
@@ -226,6 +320,62 @@ const App: React.FC = () => {
       window.removeEventListener('mouseup', stopResizing);
     };
   }, [isResizing]);
+
+  // --- Main Menu Logic ---
+  
+  const handleNewGame = () => {
+      engineRef.current.resetState();
+      
+      // Force sync local state
+      const s = engineRef.current.state;
+      setCredits(s.credits);
+      setFuel(s.fuel);
+      setBots([...s.bots]);
+      setManipulator({...s.manipulator});
+      setManipulatorCode(s.manipulatorCode);
+      setGlobalCode(s.globalCode);
+      setBufferStackLevel(s.bufferStackLevel);
+      setFirstBotFound(s.flags.firstBotFound);
+      
+      setGameState('PLAYING');
+      setModalType('WELCOME');
+      engineRef.current.setPaused(true); // Always start paused as requested
+  };
+
+  const handleContinue = () => {
+      setGameState('PLAYING');
+      
+      // If tutorial incomplete, show welcome modal
+      if (!engineRef.current.state.flags.tutorialComplete) {
+          setModalType('WELCOME');
+      } else {
+          engineRef.current.setPaused(true); // Also pause on continue for consistency
+      }
+  };
+
+  if (gameState === 'MENU') {
+      return (
+          <>
+            <MainMenu 
+               onNewGame={handleNewGame} 
+               onContinue={handleContinue}
+               onSettings={() => setModalType('SETTINGS')}
+               hasSave={engineRef.current.hasSave()}
+            />
+            {modalType === 'SETTINGS' && (
+                <GameModals 
+                    modalType='SETTINGS'
+                    engine={engineRef.current}
+                    selectedStorageIndex={null}
+                    onClose={() => setModalType('NONE')}
+                    onOpenModal={() => {}}
+                    volumeSettings={volumeSettings}
+                    onVolumeChange={(type, val) => setVolumeSettings(prev => ({...prev, [type]: val}))}
+                />
+            )}
+          </>
+      );
+  }
 
   return (
     <div className="flex h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans relative">
@@ -276,7 +426,7 @@ const App: React.FC = () => {
                      setSelectedStorageIndex(idx);
                      setSelectedGridType(type);
                      if (type === 'engine') setModalType('ENGINE_MANAGE');
-                     else setModalType('BUFFER_MANAGE'); // Reuse Buffer modal for generic tile view
+                     else setModalType('BUFFER_MANAGE'); 
                  }}
                  onSelectBot={(id) => {
                    setSelectedBotId(id);
@@ -285,6 +435,8 @@ const App: React.FC = () => {
                  showSensor={showSensor}
                  zoom={zoom}
                  paused={paused}
+                 panOffset={panOffset}
+                 onPanChange={setPanOffset}
                />
 
                {/* UI OVERLAY ON GAME CANVAS */}
@@ -394,16 +546,16 @@ const App: React.FC = () => {
                 }}
                 onRunSelectedBot={handleRunSelectedBot}
                 onOpenAcademy={() => {
-                    // Trigger the docs event instead of setting modal type
-                    window.dispatchEvent(new CustomEvent('open-docs', { detail: { category: 'ACADEMY' } }));
+                    window.dispatchEvent(new CustomEvent('open-docs', { detail: { category: showTutorialBasics ? 'ACADEMY' : undefined } }));
                 }}
                 showTutorialBasics={showTutorialBasics}
+                firstBotFound={firstBotFound}
                 editorWidth={editorWidth}
               />
            </div>
            
            <div className="flex-shrink-0">
-             <Console logs={logs} />
+             <Console logs={logs} onClear={() => engineRef.current.clearLogs()} />
            </div>
       </div>
 
@@ -416,6 +568,9 @@ const App: React.FC = () => {
         selectedBotId={selectedBotId}
         onClose={() => setModalType('NONE')}
         onOpenModal={(type) => setModalType(type)}
+        onResume={closePauseMenu}
+        volumeSettings={volumeSettings}
+        onVolumeChange={(type, val) => setVolumeSettings(prev => ({...prev, [type]: val}))}
       />
 
     </div>

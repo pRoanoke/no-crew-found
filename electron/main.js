@@ -1,5 +1,5 @@
 
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, shell, ipcMain } = require('electron');
 const path = require('path');
 
 function createWindow() {
@@ -8,12 +8,13 @@ function createWindow() {
     height: 900,
     backgroundColor: '#0f172a',
     title: "NO CREW FOUND",
+    frame: false, // Borderless
+    fullscreen: true, // Default to fullscreen
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      // preload: path.join(__dirname, 'preload.js') // Optional if needed
+      preload: path.join(__dirname, 'preload.js') 
     },
-    // Icon handling would go here
   });
 
   // Remove menu bar for immersive game feel
@@ -37,6 +38,20 @@ function createWindow() {
       return { action: 'deny' };
     }
     return { action: 'allow' };
+  });
+
+  // IPC Handlers
+  ipcMain.handle('set-fullscreen', (event, flag) => {
+    if (flag) {
+      mainWindow.setFullScreen(true);
+    } else {
+      mainWindow.setFullScreen(false);
+      mainWindow.maximize();
+    }
+  });
+
+  ipcMain.handle('get-fullscreen', () => {
+    return mainWindow.isFullScreen();
   });
 }
 

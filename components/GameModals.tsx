@@ -12,10 +12,25 @@ interface GameModalsProps {
   selectedBotId?: string | null;
   onClose: () => void;
   onOpenModal: (type: ModalType) => void;
+  onResume?: () => void;
+  volumeSettings?: { music: number; sfx: number };
+  onVolumeChange?: (type: 'music'|'sfx', val: number) => void;
 }
 
-const GameModals: React.FC<GameModalsProps> = ({ modalType, engine, selectedStorageIndex, selectedGridType, selectedBotId, onClose, onOpenModal }) => {
+const GameModals: React.FC<GameModalsProps> = ({ 
+    modalType, 
+    engine, 
+    selectedStorageIndex, 
+    selectedGridType, 
+    selectedBotId, 
+    onClose, 
+    onOpenModal, 
+    onResume,
+    volumeSettings,
+    onVolumeChange
+}) => {
   const [, setTick] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   useEffect(() => {
     if (modalType !== 'NONE') {
@@ -24,15 +39,29 @@ const GameModals: React.FC<GameModalsProps> = ({ modalType, engine, selectedStor
     }
   }, [modalType]);
 
+  useEffect(() => {
+      // Check fullscreen state when opening settings
+      if (modalType === 'SETTINGS' && (window as any).electronAPI) {
+          (window as any).electronAPI.isFullscreen().then(setIsFullscreen);
+      }
+  }, [modalType]);
+
+  const toggleFullscreen = () => {
+      if ((window as any).electronAPI) {
+          (window as any).electronAPI.setFullscreen(!isFullscreen);
+          setIsFullscreen(!isFullscreen);
+      }
+  };
+
   if (modalType === 'NONE') return null;
 
   // Helper to resume game when closing story modals
   const handleStoryClose = () => {
       engine.setPaused(false);
       onClose();
-      // If it was Discovery modal, open docs now
+      // If it was Discovery modal, show toast about manual update
       if (modalType === 'DISCOVERY') {
-          window.dispatchEvent(new CustomEvent('open-docs', { detail: { tab: 'bot' } }));
+          engine.showToast("Manual Update", "Manual updated with Bot API information.", 'info');
       }
   };
 
@@ -40,6 +69,8 @@ const GameModals: React.FC<GameModalsProps> = ({ modalType, engine, selectedStor
     if (!items || items.length === 0) return null;
     const summary: Record<string, number> = {};
     let totalValue = 0;
+    
+    // Iterate array of items
     items.forEach(item => {
       summary[item.type] = (summary[item.type] || 0) + 1;
       totalValue += item.value;
@@ -47,13 +78,110 @@ const GameModals: React.FC<GameModalsProps> = ({ modalType, engine, selectedStor
     return { counts: Object.entries(summary).map(([type, count]) => `${count}x ${type}`), totalValue };
   };
 
+  if (modalType === 'SETTINGS') {
+      return (
+         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm">
+             <div className="bg-slate-900 border border-slate-700 rounded-lg p-8 w-[400px] shadow-2xl flex flex-col gap-6 animate-fade-in">
+                 <h2 className="text-2xl font-bold text-center text-white uppercase tracking-widest mb-2">Settings</h2>
+                 
+                 <div className="space-y-4">
+                     <div>
+                         <label className="text-xs text-slate-400 uppercase font-bold block mb-2">Music Volume</label>
+                         <input 
+                            type="range" 
+                            min="0" max="1" step="0.1" 
+                            value={volumeSettings?.music || 0} 
+                            onChange={(e) => onVolumeChange?.('music', parseFloat(e.target.value))}
+                            className="w-full accent-emerald-500"
+                         />
+                     </div>
+                     <div>
+                         <label className="text-xs text-slate-400 uppercase font-bold block mb-2">SFX Volume</label>
+                         <input 
+                            type="range" 
+                            min="0" max="1" step="0.1" 
+                            value={volumeSettings?.sfx || 0} 
+                            onChange={(e) => onVolumeChange?.('sfx', parseFloat(e.target.value))}
+                            className="w-full accent-blue-500"
+                         />
+                     </div>
+
+                     <div className="flex justify-between items-center pt-2">
+                        <label className="text-xs text-slate-400 uppercase font-bold">Window Mode</label>
+                        <button 
+                            onClick={toggleFullscreen}
+                            className={`px-3 py-1 text-xs font-bold rounded border ${isFullscreen ? 'bg-slate-800 text-slate-300 border-slate-600' : 'bg-slate-700 text-white border-slate-500'}`}
+                        >
+                            {isFullscreen ? 'FULLSCREEN' : 'WINDOWED'}
+                        </button>
+                     </div>
+                 </div>
+
+                 <button 
+                   onClick={onClose} 
+                   className="py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded transition-colors border border-slate-600"
+                 >
+                   CLOSE
+                 </button>
+             </div>
+         </div>
+      );
+  }
+
+  if (modalType === 'PAUSE_MENU') {
+      return (
+         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm">
+             <div className="bg-slate-900 border border-slate-700 rounded-lg p-8 w-[400px] shadow-2xl flex flex-col gap-4 animate-fade-in">
+                 <h2 className="text-2xl font-bold text-center text-white uppercase tracking-widest mb-4">System Paused</h2>
+                 
+                 <button 
+                   onClick={() => { if (onResume) onResume(); else onClose(); }} 
+                   className="py-3 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded transition-colors"
+                 >
+                   RESUME
+                 </button>
+
+                 <button 
+                   onClick={() => { engine.saveGame(); }} 
+                   className="py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded transition-colors border border-slate-600"
+                 >
+                   SAVE GAME
+                 </button>
+
+                 <button 
+                   onClick={() => onOpenModal('SETTINGS')} 
+                   className="py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded transition-colors border border-slate-600"
+                 >
+                   SETTINGS
+                 </button>
+
+                 <div className="border-b border-slate-800 my-2"></div>
+
+                 <button 
+                   onClick={() => window.location.reload()} 
+                   className="py-3 bg-red-900/50 hover:bg-red-800 text-red-200 font-bold rounded transition-colors border border-red-800/50"
+                 >
+                   EXIT TO MENU
+                 </button>
+
+                 <button 
+                   onClick={() => window.close()} 
+                   className="py-3 bg-slate-950 hover:bg-slate-800 text-slate-500 hover:text-white font-bold rounded transition-colors border border-slate-800"
+                 >
+                   EXIT TO DESKTOP
+                 </button>
+             </div>
+         </div>
+      );
+  }
+
   if (modalType === 'WELCOME') {
       return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md">
             <div className="bg-slate-900 border border-slate-700 rounded-lg p-8 w-[600px] shadow-2xl animate-fade-in relative">
                 <h1 className="text-4xl font-bold text-center mb-6 text-white tracking-widest uppercase">NO CREW FOUND</h1>
                 <div className="bg-slate-800/80 p-6 rounded-lg mb-8 border border-cyan-900/50 text-slate-300">
-                    <p className="text-cyan-400 font-mono text-sm mb-4 animate-pulse">> SIGNAL ESTABLISHED... AUTO-DOCK COMPLETE.</p>
+                    <p className="text-cyan-400 font-mono text-sm mb-4 animate-pulse">&gt; SIGNAL ESTABLISHED... AUTO-DOCK COMPLETE.</p>
                     <p className="text-lg leading-relaxed">Automation Vessel 01 linked. Fuel is <span className="text-red-400 font-bold">CRITICAL (42%)</span>.</p>
                 </div>
                 <div className="grid grid-cols-2 gap-6 text-left">
@@ -176,18 +304,13 @@ const GameModals: React.FC<GameModalsProps> = ({ modalType, engine, selectedStor
       if (!bot) return null;
       
       const cap = BASE_BOT_CAPACITY + (bot.carryLevel || 0) * BOT_CAPACITY_INC;
-      const curr = bot.holding.reduce((sum, i) => sum + i.count, 0);
+      // Using length because holding is now Item[]
+      const curr = bot.holding.length; 
 
       // Create empty slots for visual inventory
       const slots = [];
-      let filled = 0;
       bot.holding.forEach(item => {
-         for(let i=0; i<item.count; i++) {
-             if (filled < cap) {
-                 slots.push(item.type);
-                 filled++;
-             }
-         }
+          slots.push(item.type);
       });
       while (slots.length < cap) { slots.push(null); }
 
@@ -243,9 +366,9 @@ const GameModals: React.FC<GameModalsProps> = ({ modalType, engine, selectedStor
                          <div className="bg-black/40 border border-slate-700 p-3 rounded">
                             <span className="text-xs text-slate-500 font-bold uppercase block mb-1">Status Log</span>
                             <div className="font-mono text-[10px] text-slate-300 h-16 overflow-y-auto">
-                                {bot.crashed ? <span className="text-red-500">>> CRITICAL FAILURE<br/>>> {bot.errorMessage}</span> : 
-                                 bot.active ? <span className="text-green-500 animate-pulse">>> RUNNING SCRIPT...<br/>>> ACTION: {bot.currentAction?.type || "THINKING"}</span> :
-                                 <span className="text-slate-500">>> STANDBY MODE<br/>>> AWAITING INPUT</span>}
+                                {bot.crashed ? <span className="text-red-500">&gt;&gt; CRITICAL FAILURE<br/>&gt;&gt; {bot.errorMessage}</span> : 
+                                 bot.active ? <span className="text-green-500 animate-pulse">&gt;&gt; RUNNING SCRIPT...<br/>&gt;&gt; ACTION: {bot.currentAction?.type || "THINKING"}</span> :
+                                 <span className="text-slate-500">&gt;&gt; STANDBY MODE<br/>&gt;&gt; AWAITING INPUT</span>}
                             </div>
                          </div>
 
@@ -290,20 +413,20 @@ const GameModals: React.FC<GameModalsProps> = ({ modalType, engine, selectedStor
       let icon = "🤖";
 
       if (modalType === 'DISCOVERY') {
-          title = "Life Sign Detected";
-          msg = "Hey! We found something in that space garbage - it's a living unit with some nuclear energy. It appears to be dormant.";
+          title = "ANOMALY DETECTED";
+          msg = "SYSTEM ALERT: Scanners have identified a dormant logic unit within the debris field. Its nuclear cell is active. Link established... Unit is awaiting your command protocols, Commander.";
           color = "text-purple-400";
           icon = "⚛️";
       } else if (modalType === 'CORRIDOR_REACHED') {
-          title = "Fog of War Lifted";
-          msg = "Excellent work. The blast doors to the Hallway and Engine Room are open. Comrade, if you can get fuel levels above 50%, we can reactivate the Generators to unlock the Sealed Section!";
+          title = "SECTOR SCAN COMPLETE";
+          msg = "Fog of war clearing. Hydraulic systems for Hallway and Engine Room are now responsive. ADVISORY: Main Engines require fuel (Carbonite) to restore full power.";
           color = "text-green-400";
           icon = "🔓";
       } else if (modalType === 'STORAGE_UNLOCKED') {
-          title = "Generators Online!";
+          title = "POWER FLUX STABILIZED";
           msg = (
             <div className="space-y-4">
-                <p>Comrade! The engines are roaring! Main power is sufficient to unlock the Sealed Section. Our empire grows!</p>
+                <p>Main Generators operating at 50% capacity. Magnetic locks on the Storage Bay have disengaged. The expansion of our automated empire begins now.</p>
                 <div className="bg-yellow-900/30 p-4 rounded-lg border border-yellow-700/50 text-yellow-200 text-sm font-serif italic text-center shadow-inner">
                     <p className="font-bold not-italic mb-1 text-yellow-100">Demo Complete</p>
                     <p>Thank you for playing!</p>
@@ -320,8 +443,8 @@ const GameModals: React.FC<GameModalsProps> = ({ modalType, engine, selectedStor
              <div className="bg-slate-900 border-2 border-slate-600 rounded-xl p-8 w-[500px] shadow-[0_0_50px_rgba(0,0,0,0.8)] animate-bounce-in text-center relative overflow-hidden" onClick={e => e.stopPropagation()}>
                  <div className="absolute -top-10 -right-10 text-9xl opacity-5 grayscale rotate-12">{icon}</div>
                  <div className="text-6xl mb-4">{icon}</div>
-                 <h2 className={`text-3xl font-bold mb-4 ${color}`}>{title}</h2>
-                 <div className="text-slate-300 mb-8 leading-relaxed text-lg">{msg}</div>
+                 <h2 className={`text-3xl font-bold mb-4 ${color} tracking-widest`}>{title}</h2>
+                 <div className="text-slate-300 mb-8 leading-relaxed text-lg font-light">{msg}</div>
                  
                  {modalType === 'CORRIDOR_REACHED' && (
                      <div className="bg-slate-800 p-4 rounded mb-6 border border-slate-700">

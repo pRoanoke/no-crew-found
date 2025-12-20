@@ -28,7 +28,6 @@ export interface Resource extends GameEntity {
 export interface Item {
   type: ResourceType;
   value: number;
-  count: number;
 }
 
 export interface GridCell {
@@ -75,6 +74,7 @@ export interface Bot extends GameEntity {
   holding: Item[]; 
   
   targetPos: Vector2 | null;
+  currentVelocity?: Vector2; // For visual engine trails
   
   // QUEUE SYSTEM
   actionQueue: BotAction[];
@@ -193,4 +193,4 @@ export interface GameState {
   stepMode: 'NONE' | 'PRIMING' | 'STEPPING'; // Debug stepping
 }
 
-export type ModalType = 'NONE' | 'WELCOME' | 'MANIPULATOR_UPGRADE' | 'ENGINE_MANAGE' | 'BUFFER_MANAGE' | 'STORAGE_MANAGE' | 'BOT_INSPECT' | 'DISCOVERY' | 'CORRIDOR_REACHED' | 'STORAGE_UNLOCKED';
+export type ModalType = 'NONE' | 'SETTINGS' | 'PAUSE_MENU' | 'WELCOME' | 'MANIPULATOR_UPGRADE' | 'ENGINE_MANAGE' | 'BUFFER_MANAGE' | 'STORAGE_MANAGE' | 'BOT_INSPECT' | 'DISCOVERY' | 'CORRIDOR_REACHED' | 'STORAGE_UNLOCKED';

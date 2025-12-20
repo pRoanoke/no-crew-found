@@ -8,23 +8,23 @@ import {
   CELL_SIZE, 
   RESOURCE_COLORS, 
   SHIP_NOSE_X, 
-  SHIP_CENTER_Y,
-  BUFFER_START_X,
-  BUFFER_START_Y,
-  BUFFER_GRID_WIDTH,
-  BUFFER_GRID_HEIGHT,
-  ENGINE_START_X,
-  ENGINE_START_Y,
-  ENGINE_GRID_WIDTH,
-  ENGINE_GRID_HEIGHT,
-  HALLWAY_START_X,
-  HALLWAY_START_Y,
-  HALLWAY_GRID_WIDTH,
-  HALLWAY_GRID_HEIGHT,
-  STORAGE_START_X,
-  STORAGE_START_Y,
-  STORAGE_GRID_WIDTH,
-  STORAGE_GRID_HEIGHT
+  SHIP_CENTER_Y, 
+  BUFFER_START_X, 
+  BUFFER_START_Y, 
+  BUFFER_GRID_WIDTH, 
+  BUFFER_GRID_HEIGHT, 
+  ENGINE_START_X, 
+  ENGINE_START_Y, 
+  ENGINE_GRID_WIDTH, 
+  ENGINE_GRID_HEIGHT, 
+  HALLWAY_START_X, 
+  HALLWAY_START_Y, 
+  HALLWAY_GRID_WIDTH, 
+  HALLWAY_GRID_HEIGHT, 
+  STORAGE_START_X, 
+  STORAGE_START_Y, 
+  STORAGE_GRID_WIDTH, 
+  STORAGE_GRID_HEIGHT 
 } from '../constants';
 
 interface GameCanvasProps {
@@ -38,6 +38,8 @@ interface GameCanvasProps {
   showSensor: boolean;
   zoom: number;
   paused: boolean;
+  panOffset: { x: number, y: number };
+  onPanChange: (offset: { x: number, y: number }) => void;
 }
 
 const GameCanvas: React.FC<GameCanvasProps> = ({ 
@@ -50,33 +52,37 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
   onSelectTile,
   showSensor,
   zoom,
-  paused
+  paused,
+  panOffset,
+  onPanChange
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const reqIdRef = useRef<number>();
+  const reqIdRef = useRef<number>(0);
   
   const [viewSize, setViewSize] = useState({ w: 1000, h: 800 });
-  const [panOffset, setPanOffset] = useState({ x: -384, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [lastMousePos, setLastMousePos] = useState({ x: 0, y: 0 });
   const [wasDrag, setWasDrag] = useState(false);
   const [cursorStyle, setCursorStyle] = useState('default');
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    const container = containerRef.current;
+    if (!container) return;
     
     // Use ResizeObserver to detect container size changes (e.g. sidebar resize)
-    const observer = new ResizeObserver(() => {
-        if (containerRef.current) {
+    const observer = new ResizeObserver((entries) => {
+        if (!entries || entries.length === 0) return;
+        const entry = entries[0];
+        if (entry) {
             setViewSize({ 
-                w: containerRef.current.clientWidth, 
-                h: containerRef.current.clientHeight 
+                w: entry.contentRect.width, 
+                h: entry.contentRect.height 
             });
         }
     });
     
-    observer.observe(containerRef.current);
+    observer.observe(container);
     
     return () => {
         observer.disconnect();
@@ -125,7 +131,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     if (isDragging) {
       const dx = e.clientX - lastMousePos.x; const dy = e.clientY - lastMousePos.y;
       if (Math.abs(dx) > 2 || Math.abs(dy) > 2) setWasDrag(true);
-      setPanOffset(p => ({ x: Math.max(-1000, Math.min(500, p.x + dx / zoom)), y: Math.max(-500, Math.min(500, p.y + dy / zoom)) }));
+      onPanChange({ x: Math.max(-1000, Math.min(500, panOffset.x + dx / zoom)), y: Math.max(-500, Math.min(500, panOffset.y + dy / zoom)) });
       setLastMousePos({ x: e.clientX, y: e.clientY }); setCursorStyle('grabbing');
     } else { const world = getMouseWorldCoords(e.clientX, e.clientY); setCursorStyle(getHitTarget(world.x, world.y) ? 'pointer' : 'default'); }
   };
@@ -179,11 +185,85 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
       drawGridZone(ctx, s.bufferGrid); drawGridZone(ctx, s.engineGrid); drawGridZone(ctx, s.hallwayGrid); drawGridZone(ctx, s.storageGrid);
       s.resources.forEach(r => drawResourceSprite(ctx, r));
       s.particles.forEach(p => { ctx.globalAlpha = p.life; ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size); ctx.globalAlpha = 1.0; });
+      
+      // DRAW BOTS
       s.bots.forEach(b => {
-        ctx.save(); ctx.translate(b.pos.x, b.pos.y); ctx.shadowBlur = 10; ctx.shadowColor = b.active ? b.color : 'rgba(100,100,100,0.5)'; ctx.fillStyle = b.active ? b.color : '#64748b'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = 'white'; ctx.fillRect(2, -2, 4, 4);
-        if (b.holding && b.holding.length > 0) { ctx.fillStyle = RESOURCE_COLORS[b.holding[b.holding.length-1].type]; ctx.beginPath(); ctx.arc(0, -12, 4, 0, Math.PI*2); ctx.fill(); }
+        ctx.save(); ctx.translate(b.pos.x, b.pos.y); 
+        
+        // Engine Trail for Bots
+        if (b.currentVelocity && (Math.abs(b.currentVelocity.x) > 0.01 || Math.abs(b.currentVelocity.y) > 0.01)) {
+            const flicker = Math.random() * 0.5 + 0.5;
+            ctx.save();
+            ctx.rotate(Math.atan2(b.currentVelocity.y, b.currentVelocity.x));
+            ctx.fillStyle = `rgba(56, 189, 248, ${0.8 * flicker})`; // Sky Blue
+            ctx.beginPath();
+            ctx.moveTo(-6, 0); // Start behind bot
+            ctx.lineTo(-12 - (flicker * 3), -3);
+            ctx.lineTo(-12 - (flicker * 3), 3);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // Draw Advanced Bot Sprite
+        let angle = 0;
+        if (b.currentVelocity && (b.currentVelocity.x !== 0 || b.currentVelocity.y !== 0)) {
+            angle = Math.atan2(b.currentVelocity.y, b.currentVelocity.x);
+        }
+        ctx.rotate(angle);
+
+        // Shadow
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = b.active ? b.color : 'rgba(0,0,0,0.5)';
+        
+        // Main Chassis (Octagon)
+        ctx.fillStyle = '#1e293b'; // Slate 800
+        ctx.beginPath();
+        const r = 9;
+        for (let i = 0; i < 8; i++) {
+            const theta = (i * Math.PI * 2) / 8 - Math.PI/8;
+            ctx.lineTo(Math.cos(theta) * r, Math.sin(theta) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Border/Light Ring
+        ctx.strokeStyle = b.active ? b.color : '#475569';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Inner Tech Detail
+        ctx.fillStyle = b.active ? b.color : '#334155';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3, 0, Math.PI*2);
+        ctx.fill();
+
+        // Direction Indicator (Visor) - ONLY DRAW IF MOVING
+        if (b.currentVelocity && (Math.abs(b.currentVelocity.x) > 0.05 || Math.abs(b.currentVelocity.y) > 0.05)) {
+            ctx.fillStyle = b.active ? '#ffffff' : '#94a3b8';
+            ctx.beginPath();
+            ctx.moveTo(4, -3);
+            ctx.lineTo(8, 0);
+            ctx.lineTo(4, 3);
+            ctx.fill();
+        }
+
+        // Cargo Indicator (if holding something) - Draw relative to bot rotation but upright? 
+        // No, keep relative to make it look attached
+        if (b.holding && b.holding.length > 0) { 
+             // Draw a small crate on top
+             ctx.fillStyle = RESOURCE_COLORS[b.holding[b.holding.length-1].type]; 
+             ctx.strokeStyle = '#000';
+             ctx.lineWidth = 1;
+             ctx.beginPath(); 
+             ctx.rect(-3, -3, 6, 6);
+             ctx.fill(); 
+             ctx.stroke();
+        }
+        
         ctx.restore();
       });
+
       drawManipulator(ctx, s.manipulator, showSensor);
       ctx.restore(); reqIdRef.current = requestAnimationFrame(render);
     };
@@ -235,7 +315,22 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
   const drawManipulator = (ctx: CanvasRenderingContext2D, man: any, showS: boolean) => {
     ctx.save(); ctx.fillStyle = '#64748b'; ctx.beginPath(); ctx.arc(man.pos.x, man.pos.y, 10, 0, Math.PI*2); ctx.fill(); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(man.pos.x, man.pos.y); ctx.lineTo(man.armPos.x, man.armPos.y); ctx.stroke(); ctx.translate(man.armPos.x, man.armPos.y); ctx.fillStyle = '#94a3b8'; ctx.fillRect(-6, -6, 12, 12); if (man.holding) { ctx.fillStyle = RESOURCE_COLORS[man.holding.type]; ctx.beginPath(); ctx.arc(0, -8, 4, 0, Math.PI*2); ctx.fill(); } ctx.restore();
-    if (showS) { const s = (4 + man.rangeLevel * 2) * 24; ctx.save(); ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)'; ctx.setLineDash([4, 4]); ctx.strokeRect(man.pos.x+10, man.pos.y-s/2, s, s); ctx.fillStyle = 'rgba(56, 189, 248, 0.1)'; ctx.fillRect(man.pos.x+10, man.pos.y-s/2, s, s); ctx.restore(); }
+    if (showS) { 
+        const r = (2.5 + man.rangeLevel * 2) * 24; 
+        const limit = 70 * (Math.PI / 180);
+        ctx.save(); 
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)'; 
+        ctx.setLineDash([4, 4]); 
+        ctx.beginPath();
+        // Draw Sector
+        ctx.moveTo(man.pos.x, man.pos.y);
+        ctx.arc(man.pos.x, man.pos.y, r, -limit, limit);
+        ctx.lineTo(man.pos.x, man.pos.y); // Close shape
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.1)'; 
+        ctx.fill(); 
+        ctx.restore(); 
+    }
   };
 
   return (
