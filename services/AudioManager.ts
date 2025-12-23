@@ -8,7 +8,7 @@
  * 2. Update the `SFX_CONFIG` and `MUSIC_PATH` below.
  */
 
-const MUSIC_PATH = ''; // e.g., 'audio/ambient_space.mp3'
+const MUSIC_PATH = '/audio/background_music.mp3'; // e.g., 'audio/ambient_space.mp3'
 
 interface SfxConfig {
     path: string;
@@ -16,17 +16,26 @@ interface SfxConfig {
 }
 
 const SFX_CONFIG: Record<string, SfxConfig> = {
-    'manipulator-grab': { path: '/audio/manipulator.ogg', volume: 0.6 },
+    'manipulator-grab': { path: '/audio/manipulator.ogg', volume: 0.5 },
     'robot-move':       { path: '/audio/bot_move.mp3', volume: 0.3 },
     'engine-burn':      { path: '/audio/engine.mp3', volume: 0.6 },
-    'resource-destroy': { path: '/audio/resource_destroyed.mp3', volume: 0.5 },
+    'resource-destroy': { path: '/audio/resource_destroyed.mp3', volume: 0.7 },
     
+    // UI Sounds
+    'ui-click':         { path: '/audio/ui_click.mp3', volume: 0.3 },
+    'toast-alert':      { path: '/audio/notification.mp3', volume: 0.4 },
+    'success-toast':    { path: '/audio/notification.mp3', volume: 0.6 },
+    'error-toast':      { path: '/audio/resource_destroyed.mp3', volume: 0.5 },
+
+    // Lighting Sounds
+    'power-up':         { path: '/audio/notification.mp3', volume: 0.5 }, // Placeholder
+    'power-down':       { path: '/audio/resource_destroyed.mp3', volume: 0.3 }, // Placeholder
+
     // Placeholders for other events
     'robot-pickup':     { path: '', volume: 0.5 },
     'robot-drop':       { path: '', volume: 0.5 },
     'door-open':        { path: '', volume: 0.6 },
     'door-close':       { path: '', volume: 0.6 },
-    'ui-click':         { path: '', volume: 0.5 },
 };
 
 class AudioManager {

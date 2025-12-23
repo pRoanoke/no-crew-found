@@ -11,7 +11,7 @@ export const SHIP_CENTER_Y = Math.floor((CANVAS_HEIGHT / 2) / CELL_SIZE) * CELL_
 // Layout Anchors (Right-facing ship)
 export const SHIP_NOSE_X = 800; 
 
-// Buffer Room (2x2) - COMPACT
+// Buffer Room (2x2) - Now the entry point
 export const BUFFER_ROWS = 2;
 export const BUFFER_COLS = 2;
 export const BUFFER_GRID_WIDTH = BUFFER_COLS * CELL_SIZE;
@@ -19,9 +19,9 @@ export const BUFFER_GRID_HEIGHT = BUFFER_ROWS * CELL_SIZE;
 export const BUFFER_START_X = SHIP_NOSE_X - BUFFER_GRID_WIDTH - 20; 
 export const BUFFER_START_Y = SHIP_CENTER_Y - (BUFFER_GRID_HEIGHT / 2);
 
-// Hallway (Connector)
-export const HALLWAY_LENGTH_TILES = 4;
-export const HALLWAY_WIDTH_TILES = 2; // Increased to 2 for better alignment
+// Hallway (Connector) - EXTENDED for Station Hub
+export const HALLWAY_LENGTH_TILES = 8;
+export const HALLWAY_WIDTH_TILES = 2; 
 export const HALLWAY_GRID_WIDTH = HALLWAY_LENGTH_TILES * CELL_SIZE;
 export const HALLWAY_GRID_HEIGHT = HALLWAY_WIDTH_TILES * CELL_SIZE;
 export const HALLWAY_START_X = BUFFER_START_X - HALLWAY_GRID_WIDTH;
@@ -35,17 +35,43 @@ export const ENGINE_GRID_HEIGHT = ENGINE_ROWS * CELL_SIZE;
 export const ENGINE_START_X = HALLWAY_START_X - ENGINE_GRID_WIDTH; 
 export const ENGINE_START_Y = SHIP_CENTER_Y - (ENGINE_GRID_HEIGHT / 2);
 
-// Storage Room (4x4) - FIRST EXPANSION
+// --- STATION EXPANSION ---
+
+// Storage Room (4x4) - Top Right of Hallway
 export const STORAGE_ROWS = 4;
 export const STORAGE_COLS = 4;
 export const STORAGE_GRID_WIDTH = STORAGE_COLS * CELL_SIZE;
 export const STORAGE_GRID_HEIGHT = STORAGE_ROWS * CELL_SIZE;
-// Attached to top of Hallway, centered
-export const STORAGE_START_X = HALLWAY_START_X + (HALLWAY_GRID_WIDTH / 2) - (STORAGE_GRID_WIDTH / 2);
+export const STORAGE_START_X = HALLWAY_START_X + (4 * CELL_SIZE); // Right half of hallway
 export const STORAGE_START_Y = HALLWAY_START_Y - STORAGE_GRID_HEIGHT; 
 
+// Quarters (4x4) - Top Left of Hallway
+export const QUARTERS_ROWS = 4;
+export const QUARTERS_COLS = 4;
+export const QUARTERS_GRID_WIDTH = QUARTERS_COLS * CELL_SIZE;
+export const QUARTERS_GRID_HEIGHT = QUARTERS_ROWS * CELL_SIZE;
+export const QUARTERS_START_X = HALLWAY_START_X; // Left half of hallway
+export const QUARTERS_START_Y = HALLWAY_START_Y - QUARTERS_GRID_HEIGHT;
+
+// Lab (4x4) - Bottom Right of Hallway
+export const LAB_ROWS = 4;
+export const LAB_COLS = 4;
+export const LAB_GRID_WIDTH = LAB_COLS * CELL_SIZE;
+export const LAB_GRID_HEIGHT = LAB_ROWS * CELL_SIZE;
+export const LAB_START_X = HALLWAY_START_X + (4 * CELL_SIZE); // Right half
+export const LAB_START_Y = HALLWAY_START_Y + HALLWAY_GRID_HEIGHT;
+
+// Mining Bay (4x4) - Bottom Left of Hallway
+export const MINING_ROWS = 4;
+export const MINING_COLS = 4;
+export const MINING_GRID_WIDTH = MINING_COLS * CELL_SIZE;
+export const MINING_GRID_HEIGHT = MINING_ROWS * CELL_SIZE;
+export const MINING_START_X = HALLWAY_START_X; // Left half
+export const MINING_START_Y = HALLWAY_START_Y + HALLWAY_GRID_HEIGHT;
+
+
 // Fuel
-export const INITIAL_FUEL = 850;
+export const INITIAL_FUEL = 0;
 export const MAX_FUEL_CAPACITY = 2000;
 export const FUEL_CONSUMPTION_RATE = 0.5; // per tick
 export const FUEL_PER_COAL = 100; // Adjusted for Carbonite
@@ -70,7 +96,7 @@ export const RESOURCE_VALUES: Record<ResourceType, number> = {
 
 export const RESOURCE_FUEL_VALUES: Record<ResourceType, number> = {
   [ResourceType.TRASH]: 30, // Low but useful
-  [ResourceType.CARBONITE]: 250, // INCREASED: Good low-tier fuel
+  [ResourceType.CARBONITE]: 100, // Reduced from 250
   [ResourceType.IRON]: 15,  // Bad
   [ResourceType.ICE]: 0,    // Consumed but no fuel (melts)
   [ResourceType.GOLD]: 0,   // Waste
@@ -107,26 +133,40 @@ export const BUFFER_STACK_INC = 5;
 export const MAX_BOT_QUEUE = 10;
 
 export const BROKEN_MANIPULATOR_CODE = `
-// SYSTEM BOOT... FAILED.
-// ERROR: Syntax Corruption Detected.
+// SYSTEM ALERT: LOW POWER
+// BUFFER PROTOCOL: ACTIVE
+// TARGET: CARBONITE
 
-// HINT: Check the symbols!
-// Functions need parentheses () to run.
-// If statements need parentheses () around the condition.
+// Scanning nearby space debris...
+const detected = manipulator.sensor();
 
-const items = manipulator.sensor[]; // <--- ERROR 1
+// WARNING: TARGETING MALFUNCTION
+// The system is currently locking onto ICE (Hazard).
+// CHANGE the target below to 'CARBONITE' to refuel!
 
-if (items.length > 0] {             // <--- ERROR 2
-   // Grab the first resource
-   await manipulator.grab(items[0]);
+const target = detected.find(r => r.type === 'ICE'); 
+
+if (target) {
+   // Target acquired. Engaging grabber.
+   await manipulator.grab(target);
 }
 `.trim();
 
 export const EXPERIENCED_MANIPULATOR_CODE = `
 // MANIPULATOR CONTROL SYSTEM
-// STATUS: OFFLINE. NO FIRMWARE DETECTED.
-//
-// TODO: Implement search and retrieval logic.
+// OBJECTIVE: Refuel the ship.
+// PRIORITY: Carbonite.
+
+const detected = manipulator.sensor();
+
+// TODO: Find a resource with type 'CARBONITE'.
+// Hint: Use detected.find() or filter()
+
+// const fuel = detected.find( ... )
+
+// if (fuel) {
+//    await manipulator.grab(fuel);
+// }
 `.trim();
 
 export const DEFAULT_MANIPULATOR_CODE = `
@@ -143,41 +183,64 @@ if (detected && detected.length > 0) {
 `.trim();
 
 export const DEFAULT_BOT_CODE_RECRUIT = `// UNIT: ALPHA
-// STATUS: AWAITING INPUT
-// MISSION: REFUEL ENGINE
-
-// COMMANDER: I need instructions to move fuel to the Engine Room.
-// The Engine Room is to the WEST (Left).
-
-// --- STEP 1: PICK UP FUEL ---
-// I am currently standing on the Buffer tile.
-// Command me to take the items here.
-// Hint: await bot.take();
-
-// --- STEP 2: TRAVEL TO ENGINE ---
-// I need to move 'left' about 4 or 5 times to reach the engine.
-// Remember: Movement takes time, so use 'await'.
-// Hint: await bot.move('left');
-
-// --- STEP 3: DEPOSIT FUEL ---
-// Once I am there, drop the payload.
-// Hint: await bot.drop();
-
-// (Click "RUN" to test your code!)
+// MISSION: STANDBY
+// WAITING FOR MANUAL OVERRIDE...
 `.trim();
 
-export const DEFAULT_BOT_CODE_EXP = `
-// LOGISTICS UNIT ONLINE.
-// We are drifting slow. Engines are at 42%.
+export const AUTOMATION_READY_CODE_RECRUIT = `// UNIT: ALPHA
+// MISSION: RETRIEVE & REFUEL
+// AUTOMATIC CONTROL ESTABLISHED
+// PREVIOUS ACTIONS DETECTED
 
-// Scanner indicates the Engine Room is 
-// directly WEST (LEFT) from this Buffer zone.
+// ...PREVIOUS COMMENTS
+// BASED ON PREVIOUS MOVES WE DETECT ALGORITHM
 
-// MISSION:
-// 1. Move to buffer items.
-// 2. Take Carbonite.
-// 3. Move left into hallway, then left into Engine.
-// 4. Drop Carbonite.
+// 1. Move to Buffer
+await bot.move('right')
+await bot.move('right')
+await bot.move('right')
+await bot.move('right')
+await bot.move('right')
+await bot.move('right')
+await bot.move('right')
+await bot.move('right')
+await bot.move('right')
+
+// 2. Pick up Carbonite
+await bot.take()
+
+// 3. Return to Engine
+await bot.move('left')
+await bot.move('left')
+await bot.move('left')
+await bot.move('left')
+await bot.move('left')
+await bot.move('left')
+await bot.move('left')
+await bot.move('left')
+await bot.move('left')
+
+// 4. Drop Fuel
+await bot.drop()
+`.trim();
+
+export const AUTOMATION_READY_CODE_EXP = `// UNIT: ALPHA
+// MISSION: RETRIEVE & REFUEL
+// AUTOMATIC CONTROL ESTABLISHED
+// PREVIOUS ACTIONS DETECTED
+
+// TODO: Implement refueling loop
+// 1. Check inventory (bot.carry)
+// 2. Navigate between 'buffer' and 'engine'
+// 3. Transfer resources
+
+// const info = bot.check();
+// ...
+`.trim();
+
+export const DEFAULT_BOT_CODE_EXP = `// UNIT: ALPHA
+// MISSION: STANDBY
+// WAITING FOR MANUAL OVERRIDE...
 `.trim();
 
 export const DEFAULT_GLOBAL_CODE = `

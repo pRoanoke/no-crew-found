@@ -163,7 +163,14 @@ export interface GameState {
   bufferGrid: GridCell[]; // 4x4
   engineGrid: GridCell[]; // 2x2
   hallwayGrid: GridCell[]; // Connector
-  storageGrid: GridCell[]; // 8x8 NEW
+  storageGrid: GridCell[]; // 8x8
+  // Removed intakeGrid
+  
+  // NEW STATION ROOMS
+  quartersGrid: GridCell[];
+  labGrid: GridCell[];
+  miningGrid: GridCell[];
+
   doors: Door[]; // Animated doors
   manipulator: Manipulator;
   manipulatorCode: string; // Persisted code
@@ -183,6 +190,11 @@ export interface GameState {
     tutorialComplete: boolean; 
     showTutorialBasics: boolean; // "New Recruit" mode
     experiencedMode: boolean; // Affects default bot code
+    editorUnlocked: boolean; // Controls editor visibility
+    generatorInspected: boolean; // Quest Step: Inspect flashing light
+    carboniteHarvested: boolean; // Quest Step: Manipulator grabbed carbonite
+    carboniteDelivered: boolean; // Quest Step: First fuel delivered
+    automationStarted: boolean; // Quest Step: Player clicked corrupt manual control
   };
   
   fuelEvent: FuelEvent | null;
@@ -193,4 +205,4 @@ export interface GameState {
   stepMode: 'NONE' | 'PRIMING' | 'STEPPING'; // Debug stepping
 }
 
-export type ModalType = 'NONE' | 'SETTINGS' | 'PAUSE_MENU' | 'WELCOME' | 'MANIPULATOR_UPGRADE' | 'ENGINE_MANAGE' | 'BUFFER_MANAGE' | 'STORAGE_MANAGE' | 'BOT_INSPECT' | 'DISCOVERY' | 'CORRIDOR_REACHED' | 'STORAGE_UNLOCKED';
+export type ModalType = 'NONE' | 'SETTINGS' | 'PAUSE_MENU' | 'WELCOME' | 'MANIPULATOR_UPGRADE' | 'ENGINE_MANAGE' | 'BUFFER_MANAGE' | 'STORAGE_MANAGE' | 'BOT_INSPECT' | 'DISCOVERY' | 'CORRIDOR_REACHED' | 'STORAGE_UNLOCKED' | 'DIFFICULTY_SELECT' | 'SYSTEM_BOOT' | 'GENERATOR_DIAGNOSTIC';

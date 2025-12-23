@@ -366,10 +366,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
       mainButtonText = "UPDATE LIB";
       mainButtonColor = "bg-purple-600 hover:bg-purple-500 text-white";
   } else if (activeBot) {
-      if (activeBot.crashed) {
-          mainButtonText = "FIX & REBOOT";
-          mainButtonColor = "bg-red-500 hover:bg-red-400 text-white";
-      } else if (botIsActive && botIsLooping) {
+      if (botIsActive && botIsLooping) {
           mainButtonText = "STOP LOOP";
           mainButtonColor = "bg-orange-600 hover:bg-orange-500 text-white";
       } else if (botIsActive && !botIsLooping && botIsBusy) {
@@ -395,10 +392,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
           return;
       }
       if (activeBot) {
-          if (activeBot.crashed) {
-              handleSave();
-              onToggleBotActive(activeBot.id);
-          } else if (activeBot.loop && activeBot.active) {
+          if (activeBot.loop && activeBot.active) {
               window.dispatchEvent(new CustomEvent('set-bot-loop', { detail: { id: activeBot.id, loop: false } }));
           } else {
               handleSave();
@@ -452,7 +446,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
         {/* Tabs */}
         <div className="flex bg-slate-950 border-b border-slate-800 scrollbar-none items-end shrink-0">
             <button onClick={() => onTabChange('manipulator')} className={`px-4 py-3 text-xs font-bold flex items-center gap-2 border-r border-slate-800 shrink-0 transition-colors ${isManipulator ? 'bg-slate-900 text-cyan-400 border-t-2 border-t-cyan-400' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-900'}`}><span>🏗️</span> Manipulator</button>
-            {bots.map(bot => (
+            {firstBotFound && bots.map(bot => (
                 <div key={bot.id} className={`flex items-center border-r border-slate-800 shrink-0 transition-colors group relative ${activeTab === bot.id ? 'bg-slate-900 text-white border-t-2 border-t-space-accent' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-900'}`} style={activeTab === bot.id ? { borderTopColor: bot.color } : {}}>
                     {editingTabId === bot.id ? (
                         <input autoFocus className="bg-slate-800 text-white text-xs px-2 py-2 m-1 w-24 rounded border border-slate-600 outline-none" value={editName} onChange={(e) => setEditName(e.target.value)} onBlur={finishRenaming} onKeyDown={(e) => e.key === 'Enter' && finishRenaming()} onClick={(e) => e.stopPropagation()}/>
@@ -463,7 +457,9 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                     )}
                 </div>
             ))}
-            <button onClick={onBuyBot} className="px-4 py-3 text-xs font-bold text-slate-600 hover:text-white hover:bg-slate-800 transition-colors border-r border-slate-800" title="Found a new bot?">+</button>
+            {firstBotFound && (
+                <button onClick={onBuyBot} className="px-4 py-3 text-xs font-bold text-slate-600 hover:text-white hover:bg-slate-800 transition-colors border-r border-slate-800" title="Found a new bot?">+</button>
+            )}
             <div className="flex-1 border-b border-slate-800"></div>
             <button onClick={() => onTabChange('global')} className={`px-4 py-3 text-xs font-bold flex items-center gap-2 border-l border-slate-800 shrink-0 transition-colors ${isGlobal ? 'bg-slate-900 text-purple-400 border-t-2 border-t-purple-400' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-900'}`}><span>🌍</span> Global Lib</button>
         </div>
@@ -488,7 +484,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                 value={tempCode} 
                 onChange={handleEditorChange} 
                 onMount={handleEditorDidMount} 
-                options={{ minimap: { enabled: false }, fontSize: 13, fontFamily: '"JetBrains Mono", monospace', lineNumbers: 'on', scrollBeyondLastLine: false, automaticLayout: true, padding: { top: 16 } }} 
+                options={{ minimap: { enabled: false }, fontSize: 13, fontFamily: '"JetBrains Mono", monospace', lineNumbers: 'on', scrollBeyondLastLine: false, automaticLayout: true, padding: { top: 16 }, mouseWheelZoom: true }} 
              />
         </div>
 

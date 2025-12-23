@@ -8,7 +8,14 @@ import MainMenu from './components/MainMenu';
 import { GameEngine } from './services/GameEngine';
 import { audioManager } from './services/AudioManager';
 import { LogEntry, Bot, ModalType, Manipulator, Toast } from './types';
-import { MAX_FUEL_CAPACITY, CANVAS_WIDTH, CANVAS_HEIGHT } from './constants';
+import { 
+    MAX_FUEL_CAPACITY, 
+    CANVAS_WIDTH, 
+    CANVAS_HEIGHT, 
+    BUFFER_START_X, 
+    BUFFER_START_Y, 
+    CELL_SIZE 
+} from './constants';
 
 const App: React.FC = () => {
   const engineRef = useRef<GameEngine>(new GameEngine());
@@ -26,26 +33,42 @@ const App: React.FC = () => {
   const [bufferStackLevel, setBufferStackLevel] = useState(0);
   const [showTutorialBasics, setShowTutorialBasics] = useState(false);
   const [firstBotFound, setFirstBotFound] = useState(false);
+  const [tutorialComplete, setTutorialComplete] = useState(engineRef.current.state.flags.tutorialComplete);
+  const [editorUnlocked, setEditorUnlocked] = useState(engineRef.current.state.flags.editorUnlocked);
+  const [generatorInspected, setGeneratorInspected] = useState(engineRef.current.state.flags.generatorInspected);
   
   // Canvas State (Lifted)
-  const [zoom, setZoom] = useState(1.0);
-  const [panOffset, setPanOffset] = useState({ x: -384, y: 0 }); // Default centered view
+  // CALCULATE INITIAL CAMERA FOCUS ON UNIT ALPHA
+  // Unit Alpha starts at BUFFER_START_X + CELL_SIZE/2, BUFFER_START_Y + CELL_SIZE/2
+  const initialBotX = BUFFER_START_X + (CELL_SIZE / 2);
+  const initialBotY = BUFFER_START_Y + (CELL_SIZE / 2);
+  
+  // Pan Offset formula: (CANVAS_CENTER) - TARGET_POS
+  const [zoom, setZoom] = useState(2.0);
+  const [panOffset, setPanOffset] = useState({ 
+      x: (CANVAS_WIDTH / 2) - initialBotX, 
+      y: (CANVAS_HEIGHT / 2) - initialBotY 
+  }); 
   
   const [showSensor, setShowSensor] = useState(false);
   const [paused, setPaused] = useState(false);
   const [pauseRequested, setPauseRequested] = useState(false);
 
   // Audio State
-  const [volumeSettings, setVolumeSettings] = useState({ music: 0.5, sfx: 0.5 });
+  const [volumeSettings, setVolumeSettings] = useState({ music: 0.5, sfx: 0.6 });
 
   const [activeTab, setActiveTab] = useState<string>('manipulator');
 
   const [modalType, setModalType] = useState<ModalType>('NONE');
   const [selectedStorageIndex, setSelectedStorageIndex] = useState<number | null>(null);
-  const [selectedGridType, setSelectedGridType] = useState<'buffer'|'engine'|'hallway'|'storage'>('buffer');
-  const [selectedBotId, setSelectedBotId] = useState<string | null>(null);
+  const [selectedGridType, setSelectedGridType] = useState<'buffer'|'engine'|'hallway'|'storage'|'quarters'|'lab'|'mining'>('buffer');
+  
+  // Initialize selectedBotId with the first bot if available
+  const [selectedBotId, setSelectedBotId] = useState<string | null>(
+      engineRef.current.state.bots.length > 0 ? engineRef.current.state.bots[0].id : null
+  );
 
-  const [editorWidth, setEditorWidth] = useState(450); 
+  const [editorWidth, setEditorWidth] = useState(600); 
   const [isResizing, setIsResizing] = useState(false);
   
   const [activeToast, setActiveToast] = useState<Toast | null>(null);
@@ -53,6 +76,7 @@ const App: React.FC = () => {
   // Track pause state before opening menu to restore correctly
   const wasPausedBeforeMenuRef = useRef(false);
 
+  // INITIALIZATION EFFECT (Runs once)
   useEffect(() => {
     const engine = engineRef.current;
     
@@ -67,6 +91,9 @@ const App: React.FC = () => {
     setPaused(engine.state.paused);
     setShowTutorialBasics(engine.state.flags.showTutorialBasics);
     setFirstBotFound(engine.state.flags.firstBotFound);
+    setTutorialComplete(engine.state.flags.tutorialComplete);
+    setEditorUnlocked(engine.state.flags.editorUnlocked);
+    setGeneratorInspected(engine.state.flags.generatorInspected);
     
     // Pause initially if in menu
     engine.setPaused(true);
@@ -87,13 +114,26 @@ const App: React.FC = () => {
     });
     
     engine.setToastCallback((toast) => {
+        // Trigger specific sound based on toast type
+        if (toast.type === 'error') {
+            audioManager.playSfx('error-toast');
+        } else if (toast.type === 'mission') {
+            audioManager.playSfx('success-toast');
+        } else {
+            audioManager.playSfx('toast-alert');
+        }
+
         setActiveToast(toast);
         // Auto dismiss after 8 seconds
         setTimeout(() => {
             setActiveToast(current => (current?.id === toast.id ? null : current));
         }, 8000);
     });
-    
+  }, []);
+
+  // STATE SYNC EFFECT
+  useEffect(() => {
+    const engine = engineRef.current;
     const syncInterval = setInterval(() => {
         setFuel(engine.state.fuel);
         setBots([...engine.state.bots]);
@@ -101,6 +141,9 @@ const App: React.FC = () => {
         setBufferStackLevel(engine.state.bufferStackLevel);
         setShowTutorialBasics(engine.state.flags.showTutorialBasics);
         setFirstBotFound(engine.state.flags.firstBotFound);
+        setTutorialComplete(engine.state.flags.tutorialComplete);
+        setEditorUnlocked(engine.state.flags.editorUnlocked);
+        setGeneratorInspected(engine.state.flags.generatorInspected);
         if (engine.state.manipulatorCode !== manipulatorCode) {
             setManipulatorCode(engine.state.manipulatorCode);
         }
@@ -146,6 +189,21 @@ const App: React.FC = () => {
       return () => window.removeEventListener('sfx-trigger', handleSfx);
   }, [panOffset, zoom]);
 
+  // Global Click Listener for UI SFX
+  useEffect(() => {
+      const handleGlobalClick = (e: MouseEvent) => {
+          const target = e.target as HTMLElement;
+          // Check if the clicked element or its parent is a button or interactive role
+          if (target.closest('button') || target.closest('a') || target.closest('[role="button"]')) {
+              // Play UI click with fixed volume (no spatial)
+              audioManager.playSfx('ui-click', 1.0);
+          }
+      };
+
+      window.addEventListener('click', handleGlobalClick);
+      return () => window.removeEventListener('click', handleGlobalClick);
+  }, []);
+
   // Handlers for Pause Menu Logic
   const openPauseMenu = () => {
       wasPausedBeforeMenuRef.current = engineRef.current.state.paused;
@@ -164,25 +222,20 @@ const App: React.FC = () => {
       const handleKeyDown = (e: KeyboardEvent) => {
           if (gameState !== 'PLAYING') return;
 
+          // STRICT MODAL BLOCKING
+          if (modalType === 'DIFFICULTY_SELECT' || modalType === 'SYSTEM_BOOT') return;
+
           // Ignore if user is typing in the code editor
           const tag = (e.target as HTMLElement).tagName;
           if (tag === 'TEXTAREA' || tag === 'INPUT') return;
 
-          // Space trigger removed to prevent conflicts
-          
           if (e.code === 'Escape') {
               if (modalType === 'NONE') {
                   openPauseMenu();
               } else if (modalType === 'PAUSE_MENU') {
                   closePauseMenu();
               } else if (modalType === 'SETTINGS') {
-                  // Go back to pause menu or close depending on context
-                  // For simplicity, close settings
                   setModalType('NONE'); 
-                  // If we were in pause menu, maybe go back there? 
-                  // But standard UX often just closes.
-                  // Since we usually access settings from Pause Menu, lets assume we want to stay paused?
-                  // Let's just restore previous state via closePauseMenu logic if we want to resume
               } else {
                   // If another modal is open, close it (e.g. Inspector)
                   setModalType('NONE');
@@ -220,6 +273,8 @@ const App: React.FC = () => {
          setBots([...engineRef.current.state.bots]);
          if (id) {
              setActiveTab(id);
+             // Also select on HUD if not already
+             if (!selectedBotId) setSelectedBotId(id);
          }
      }
 
@@ -234,7 +289,7 @@ const App: React.FC = () => {
          window.removeEventListener('trigger-bot-run', handleTriggerBotRun);
          window.removeEventListener('bot-discovered', handleBotDiscovered);
      };
-  }, []);
+  }, [selectedBotId]);
 
   const handleUpdateManipulator = (code: string) => {
     setManipulatorCode(code);
@@ -336,20 +391,37 @@ const App: React.FC = () => {
       setGlobalCode(s.globalCode);
       setBufferStackLevel(s.bufferStackLevel);
       setFirstBotFound(s.flags.firstBotFound);
+      setTutorialComplete(s.flags.tutorialComplete);
+      setEditorUnlocked(s.flags.editorUnlocked);
+      setGeneratorInspected(s.flags.generatorInspected);
+      
+      // Reset selected bot
+      const firstBot = s.bots.length > 0 ? s.bots[0] : null;
+      setSelectedBotId(firstBot ? firstBot.id : null);
       
       setGameState('PLAYING');
-      setModalType('WELCOME');
-      engineRef.current.setPaused(true); // Always start paused as requested
+      // NEW FLOW: Start with Difficulty Selection
+      setModalType('DIFFICULTY_SELECT');
+      engineRef.current.setPaused(true); // Always start paused
+      
+      // Reset view to center on bot for new game
+      setZoom(2.0);
+      if (firstBot) {
+         setPanOffset({
+             x: (CANVAS_WIDTH / 2) - firstBot.pos.x,
+             y: (CANVAS_HEIGHT / 2) - firstBot.pos.y
+         });
+      }
   };
 
   const handleContinue = () => {
       setGameState('PLAYING');
       
-      // If tutorial incomplete, show welcome modal
+      // If tutorial incomplete, show difficulty select or boot screen
       if (!engineRef.current.state.flags.tutorialComplete) {
-          setModalType('WELCOME');
+          setModalType('DIFFICULTY_SELECT');
       } else {
-          engineRef.current.setPaused(true); // Also pause on continue for consistency
+          engineRef.current.setPaused(true); 
       }
   };
 
@@ -375,6 +447,23 @@ const App: React.FC = () => {
             )}
           </>
       );
+  }
+
+  // Task Logic
+  let currentTaskText = "Scanning...";
+  let isTaskComplete = false;
+
+  if (tutorialComplete && !generatorInspected) {
+      currentTaskText = "Inspect Red Flashing Light (Engine Room)";
+  } else if (generatorInspected && !engineRef.current.state.flags.carboniteHarvested) {
+      currentTaskText = "Fix manipulator code to find and grab carbonite from the space junk flying around";
+  } else if (engineRef.current.state.flags.carboniteHarvested && !engineRef.current.state.flags.automationStarted) {
+      isTaskComplete = engineRef.current.state.flags.carboniteDelivered;
+      currentTaskText = "Deliver Carbonite to Engine (Use 'Interact' to pick up, move to Engine, 'Drop')";
+  } else if (engineRef.current.state.flags.automationStarted) {
+      currentTaskText = "Let's automate refueling. Manual control corrupted. Need to support > 50% of fuel to unseal sealed sectors.";
+  } else {
+      currentTaskText = "Complete Boot Sequence";
   }
 
   return (
@@ -421,22 +510,36 @@ const App: React.FC = () => {
                    setSelectedStorageIndex(idx);
                    setSelectedGridType('engine');
                    setModalType('ENGINE_MANAGE');
+                   // TRIGGER TASK COMPLETION: If Engine Index 1 (Generator) is clicked
+                   if (idx === 1 && !generatorInspected) {
+                       engineRef.current.inspectGenerator();
+                   }
                  }}
                  onSelectTile={(type, idx) => {
                      setSelectedStorageIndex(idx);
                      setSelectedGridType(type);
-                     if (type === 'engine') setModalType('ENGINE_MANAGE');
+                     if (type === 'engine') {
+                         setModalType('ENGINE_MANAGE');
+                         // TRIGGER TASK COMPLETION
+                         if (idx === 1 && !generatorInspected) {
+                             engineRef.current.inspectGenerator();
+                         }
+                     }
                      else setModalType('BUFFER_MANAGE'); 
                  }}
                  onSelectBot={(id) => {
                    setSelectedBotId(id);
-                   setModalType('BOT_INSPECT');
+                   // Just select, do not open modal automatically
                  }}
+                 onOpenInspector={() => setModalType('BOT_INSPECT')}
                  showSensor={showSensor}
                  zoom={zoom}
                  paused={paused}
                  panOffset={panOffset}
                  onPanChange={setPanOffset}
+                 selectedBotId={selectedBotId}
+                 isHUDVisible={modalType === 'NONE'}
+                 editorUnlocked={editorUnlocked}
                />
 
                {/* UI OVERLAY ON GAME CANVAS */}
@@ -503,6 +606,22 @@ const App: React.FC = () => {
                                 </div>
                              </div>
                         </div>
+
+                        {/* CURRENT TASKS */}
+                        <div className="border-t border-slate-700">
+                             <div className="flex border-b border-slate-800">
+                                <div className="flex-1 py-1 text-[10px] font-bold bg-slate-800 text-yellow-500 text-center select-none tracking-widest">
+                                    CURRENT TASK
+                                </div>
+                             </div>
+                             <div className="p-3 bg-black/20">
+                                 <p className={`text-[11px] font-mono leading-tight ${isTaskComplete ? 'text-emerald-400' : 'text-slate-300'}`}>
+                                     {isTaskComplete ? '✔ ' : '☐ '}
+                                     {currentTaskText}
+                                 </p>
+                             </div>
+                        </div>
+
                      </div>
                   </div>
               </div>
@@ -510,15 +629,17 @@ const App: React.FC = () => {
       </div>
 
       {/* RESIZER */}
-      <div 
-        className="w-1 h-full cursor-col-resize bg-slate-800 hover:bg-space-accent hover:w-1 transition-colors flex flex-col justify-center items-center z-40"
-        onMouseDown={startResizing}
-      />
+      {editorUnlocked && (
+          <div 
+            className="w-1 h-full cursor-col-resize bg-slate-800 hover:bg-space-accent hover:w-1 transition-colors flex flex-col justify-center items-center z-40"
+            onMouseDown={startResizing}
+          />
+      )}
 
       {/* RIGHT SIDE: EDITOR PANEL */}
       <div 
-        className="flex flex-col h-full bg-slate-900 border-l border-slate-700"
-        style={{ width: editorWidth }}
+        className="flex flex-col h-full bg-slate-900 border-l border-slate-700 transition-[width] duration-500 ease-out overflow-hidden"
+        style={{ width: editorUnlocked ? editorWidth : 0 }}
       >
            <div className="flex-1 overflow-hidden relative">
               <CodeEditor 
