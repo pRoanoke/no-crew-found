@@ -181,11 +181,15 @@ export interface GameState {
   stackLevel: number; // Controls max stack size for storage/engine
   bufferStackLevel: number; // Controls max stack size for buffer
   
+  settings?: {
+      musicVolume: number;
+      sfxVolume: number;
+  };
+
   // Progression
   resourcesMined: number;
   flags: {
     firstBotFound: boolean;
-    hallwayUnlocked: boolean; // Quest Step 1
     storageUnlocked: boolean; // Quest Step 2 (Requires Fuel)
     tutorialComplete: boolean; 
     showTutorialBasics: boolean; // "New Recruit" mode
@@ -195,6 +199,7 @@ export interface GameState {
     carboniteHarvested: boolean; // Quest Step: Manipulator grabbed carbonite
     carboniteDelivered: boolean; // Quest Step: First fuel delivered
     automationStarted: boolean; // Quest Step: Player clicked corrupt manual control
+    introSequenceComplete: boolean; // Tracks if the bot intro animation has played
   };
   
   fuelEvent: FuelEvent | null;

@@ -56,6 +56,29 @@ for (const item of items) {
 await bot.take();        // Waits for pickup`
     }
   ],
+  SHORTCUTS: [
+      {
+          title: "Navigation & Docs",
+          type: "guide",
+          desc: "Speed up your workflow with these mouse interactions.",
+          items: [
+              { label: "Ctrl + Click (Code)", desc: "Hold Ctrl (or Cmd) and click on any keyword (e.g., `move`, `ItemType`) in the editor to open its Manual page." },
+              { label: "Ctrl + Click (Console)", desc: "Clicking error messages or logs with Ctrl held will also search the manual." },
+              { label: "Ctrl + Scroll", desc: "Zoom the font size of the code editor in or out." }
+          ]
+      },
+      {
+          title: "Editor Power Tools",
+          type: "guide",
+          desc: "The code editor is powered by Monaco (VS Code). Most standard shortcuts apply.",
+          items: [
+              { label: "F1", desc: "Opens the Command Palette. Access Find/Replace, Theme settings, and more." },
+              { label: "Alt + Click", desc: "Add multiple cursors to edit multiple lines at once." },
+              { label: "Ctrl + F", desc: "Open the Find widget." },
+              { label: "Ctrl + Space", desc: "Trigger IntelliSense / Autocomplete manually." }
+          ]
+      }
+  ],
   ESSENTIALS: [
     {
       title: "Core Concepts",
@@ -252,4 +275,27 @@ if (isFull(bot)) {
     { title: "sensor", signature: "sensor(): Resource[]", desc: "Returns array of floating resources in range.", isAsync: false, example: `const res = manipulator.sensor();` },
     { title: "grab", signature: "grab(resource: Resource): Promise<boolean>", desc: "Extends arm to grab a resource.", isAsync: true, example: `if (res.length) await manipulator.grab(res[0]);` }
   ]
+};
+
+// Helper: Resolve keyword to Category
+export const resolveDocsCategory = (keyword: string): string | null => {
+    if (!keyword) return null;
+    const key = keyword.trim().replace(/^bot\./, '').replace(/^manipulator\./, '').replace(/\(\)/, '');
+    
+    // Check main sections
+    const sections: Record<string, string[]> = {
+        'ACTIONS': ['move', 'take', 'drop', 'takeOne', 'dropOne'],
+        'SENSORS': ['peekTile', 'check', 'canMove', 'inspect', 'scanBuffer', 'getGridPos'],
+        'PROPERTIES': ['x', 'y', 'carry', 'capacity', 'id'],
+        'MANIPULATOR': ['sensor', 'grab'],
+        'TYPES': ['Item', 'ItemType', 'TileInfo', 'InspectResult', 'Direction', 'RoomType', 'Resource']
+    };
+
+    for (const [cat, keys] of Object.entries(sections)) {
+        if (keys.some(k => k === key || k.toLowerCase() === key.toLowerCase())) {
+            return cat;
+        }
+    }
+
+    return null;
 };

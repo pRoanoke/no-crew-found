@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { DOCS_CONTENT } from '../constants/documentation.content';
 
@@ -205,6 +206,7 @@ const DocsOverlay: React.FC<DocsOverlayProps> = ({ onClose, activeTab, startCate
                                 {(showTutorialBasics || startCategory === 'ACADEMY') && navItem('ACADEMY', 'Flight Academy', '🎓')}
                                 {navItem('ESSENTIALS', 'Core Concepts', '🧠')}
                                 {navItem('WORKFLOW', 'Workflow & Tips', '⚡')}
+                                {navItem('SHORTCUTS', 'Editor Shortcuts', '⌨️')}
                             </div>
                         </div>
 

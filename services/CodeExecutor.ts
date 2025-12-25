@@ -55,7 +55,9 @@ export class CodeExecutor {
 
     } catch (e: any) {
       if (e === 'EXIT_THREAD') return true;
-      logError(e.message || "Unknown Runtime Error");
+      // FIX: Handle string throws (from Promise.reject) correctly
+      const msg = e instanceof Error ? e.message : String(e);
+      logError(msg);
       return false;
     }
   }
@@ -108,7 +110,9 @@ export class CodeExecutor {
           return { time: 0, success: true };
       }
       
-      logError(e.message || "Unknown Runtime Error");
+      // FIX: Handle string throws correctly
+      const msg = e instanceof Error ? e.message : String(e);
+      logError(msg);
       return { time: 0, success: false };
     }
 

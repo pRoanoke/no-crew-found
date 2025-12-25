@@ -4,6 +4,7 @@ import { Bot, Manipulator } from '../types';
 import Editor from '@monaco-editor/react';
 import DocsOverlay from './DocsOverlay';
 import { COMMON_DTS, BOT_DTS, MANIPULATOR_DTS } from '../constants/dts';
+import { resolveDocsCategory } from '../constants/documentation.content';
 
 interface CodeEditorProps {
   bots: Bot[];
@@ -304,6 +305,24 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     editor.onDidChangeCursorSelection((e: any) => {
         const selection = editor.getModel()?.getValueInRange(e.selection);
         setSelectedText(selection || '');
+    });
+
+    // ===== CTRL+CLICK DOCS NAV =====
+    editor.onMouseDown((e: any) => {
+        if (e.event.ctrlKey || e.event.metaKey) {
+            const position = e.target.position;
+            if (!position) return;
+            const model = editor.getModel();
+            const wordInfo = model.getWordAtPosition(position);
+            
+            if (wordInfo) {
+                const category = resolveDocsCategory(wordInfo.word);
+                if (category) {
+                     e.event.preventDefault();
+                     window.dispatchEvent(new CustomEvent('open-docs', { detail: { category } }));
+                }
+            }
+        }
     });
 
     // ===== YOUR EXISTING TYPES =====

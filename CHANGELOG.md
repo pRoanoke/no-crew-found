@@ -17,6 +17,8 @@
   - Monaco integration with custom Theme.
   - **Strict Error Checking**: `checkJs` enabled, custom Linter for missing `await`.
   - **Sync Safety**: deploy buttons disabled if syntax errors exist.
+  - **Context-Aware Docs**: Ctrl+Click (or Cmd+Click) on keywords in code (e.g., `move`, `take`) opens the relevant Documentation page.
+  - **Shortcut Hints**: Added full "Editor Shortcuts" manual page.
 - **Economy**:
   - Credits system linked to upgrades.
   - Fuel consumption logic.
@@ -25,10 +27,31 @@
   - Engine (Fuel consumption).
   - Hallway (Traversal).
   - Storage (Expansion).
-  - Logic for unlocking rooms based on flags (`hallwayUnlocked`, `storageUnlocked`).
+  - Logic for unlocking rooms based on flags.
 - **Audio**: 
   - Spatial SFX triggering based on Canvas pan/zoom.
   - **UI Sound Effects**: Global click listener and Toast alert sounds implemented.
+- **Fixes**:
+  - **Error Handling**: Fixed "Unknown Runtime Error" by correctly processing string exceptions from Promises.
+  - **Helpful Hints**: Added actionable hints (e.g., "Check bot.carry < bot.capacity") when bots crash due to logic errors.
+  - **Generator Interaction**: Correctly triggers the `GENERATOR_DIAGNOSTIC` modal via Manual Bot Control ("INTERACT" button) near the Generator.
+  - **Click Interaction**: Reverted tile click to standard behavior (Manager Modal).
+  - **Flag Cleanup**: Removed redundant `hallwayUnlocked` flag.
+  - **Bot Terminal Logs**: Restored manual action logging to bot terminal.
+  - **God Class Refactor**: Decoupled `GameEngine` into `services/engine/*`.
+  - **Console**: Added granular keyword highlighting. Ctrl+Click on underlined words (like `bot.move`) now opens the relevant docs. Removed generic row-click behavior.
+  - **Progression Logic**: Fixed `triggerAutomation` to correctly apply `AUTOMATION_READY_CODE` templates based on selected difficulty.
+  - **Modal Triggers**: Fixed `STORAGE_UNLOCKED` (Demo Complete) modal not appearing by passing `triggerModal` callback safely through the engine loop instead of relying on global window scope.
+  - **Map Update**: Removed doors connecting Hallway to 4x4 sectors (Storage/Quarters/Lab/Mining) to improve flow.
+  - **Settings Separation**: Moved Volume settings to a separate `localStorage` key (`void_scripter_settings_v1`) to prevent data loss on game wipes or new game starts.
+  - **Menu Logic**: Closing the Settings modal via Escape or Close button now correctly unpauses the game if it was running before.
+  - **UI Polish**: Added "Connect to Interface" label to Generator modal and implemented improved typing+spinner animation for Bot Terminal initialization sequences.
+  - **Bot Visuals**: Moved carried item sprite to the front of the bot to reduce perceived "lagging" when turning. Fixed Terminal auto-scroll by tracking log array length.
+  - **Visual Clarity**: Moved "RESTRICTED SECTOR" text to properly indicate the top and bottom locked zones instead of the hallway.
+  - **Editor UX**: Disabled width transition during manual drag resizing to prevent visual lag.
+  - **Refactor**: Decoupled `GameModals.tsx` into smaller components under `components/modals/*`.
+  - **Performance**: Optimized Fog overlay rendering by caching offscreen canvas. Throttled rapid bot re-execution to reduce GC pressure.
+  - **Logic Fix**: Bots now correctly power down (Active = False) after a "Run Once" execution completes, preventing them from unexpectedly starting if the Loop toggle is switched later.
 
 ## 🚧 IN PROGRESS
 - **Storage Bay Logic**: 

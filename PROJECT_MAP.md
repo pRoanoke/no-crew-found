@@ -32,14 +32,33 @@ The application is a hybrid React/Canvas application wrapped in Electron.
   - **Features**: Spatial volume calculation (handled in `App.tsx` listener).
 
 ### UI Components (`/components`)
-- `GameCanvas.tsx`: 
-  - **Role**: Renderer. Pure Canvas 2D API.
-  - **Interactions**: Raycasting for mouse clicks (`getHitTarget`). Handles Zoom/Pan.
+- `GameCanvas/`: **Decoupled Renderer**
+  - `index.tsx`: Main Entry Point. Orchestrates loop and renders layers.
+  - `interaction.ts`: Raycasting and coordinate transformation.
+  - `render/`:
+    - `ship.ts`: Draws Hull, Floors, Walls, Doors, Generator.
+    - `units.ts`: Draws Bots and Manipulator.
+    - `objects.ts`: Draws Resources and Zones.
+    - `vfx.ts`: Draws Fog, Light, Particles.
+    - `utils.ts`: Shared paths (Hull definition).
+  - `overlays/`:
+    - `BotTerminal.tsx`: Animated terminal for Bot inspection.
+    - `ManualControls.tsx`: On-screen D-Pad.
 - `CodeEditor.tsx`:
   - **Role**: Monaco Editor wrapper.
   - **Key Features**: Custom Linter (`await` check), Type Injection (`dts.ts`), Per-tab state management.
 - `GameModals.tsx`:
-  - **Role**: Renders overlays (Settings, Pause, Story alerts, Grid Inspectors).
+  - **Role**: Router for modal overlays. Orchestrates sub-components in `/modals`.
+- `modals/`:
+  - `DifficultySelectModal.tsx`: New Game tutorial choice.
+  - `SystemBootModal.tsx`: Boot sequence container.
+  - `TerminalBoot.tsx`: Animated text for boot sequence.
+  - `GeneratorDiagnosticModal.tsx`: Phase 1 generator interaction.
+  - `SettingsModal.tsx`: Volume/Fullscreen controls.
+  - `PauseMenuModal.tsx`: In-game pause menu.
+  - `GridInspectorModal.tsx`: Inspect buffer/engine/storage tiles.
+  - `BotInspectorModal.tsx`: Inspect bot inventory and logs.
+  - `StoryModal.tsx`: Narrative milestones (Demo Complete).
 - `MainMenu.tsx`:
   - **Role**: Intro sequence and Save slot management.
 - `Console.tsx`:

@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import GameCanvas from './components/GameCanvas';
+import GameCanvas from './components/GameCanvas/index';
 import CodeEditor from './components/CodeEditor';
 import Console from './components/Console';
 import GameModals from './components/GameModals';
@@ -55,7 +55,10 @@ const App: React.FC = () => {
   const [pauseRequested, setPauseRequested] = useState(false);
 
   // Audio State
-  const [volumeSettings, setVolumeSettings] = useState({ music: 0.5, sfx: 0.6 });
+  const [volumeSettings, setVolumeSettings] = useState({ 
+      music: engineRef.current.state.settings?.musicVolume ?? 0.5, 
+      sfx: engineRef.current.state.settings?.sfxVolume ?? 0.5 
+  });
 
   const [activeTab, setActiveTab] = useState<string>('manipulator');
 
@@ -149,7 +152,7 @@ const App: React.FC = () => {
         }
     }, 500);
     return () => clearInterval(syncInterval);
-  }, [manipulatorCode]); 
+  }, []); // Removed deps to ensure interval stability
 
   // Initialize Audio
   useEffect(() => {
@@ -235,7 +238,8 @@ const App: React.FC = () => {
               } else if (modalType === 'PAUSE_MENU') {
                   closePauseMenu();
               } else if (modalType === 'SETTINGS') {
-                  setModalType('NONE'); 
+                  // If we are in-game, closing settings should behave like closing Pause Menu (restoring state)
+                  closePauseMenu();
               } else {
                   // If another modal is open, close it (e.g. Inspector)
                   setModalType('NONE');
@@ -442,7 +446,15 @@ const App: React.FC = () => {
                     onClose={() => setModalType('NONE')}
                     onOpenModal={() => {}}
                     volumeSettings={volumeSettings}
-                    onVolumeChange={(type, val) => setVolumeSettings(prev => ({...prev, [type]: val}))}
+                    onVolumeChange={(type, val) => {
+                        const newSettings = {...volumeSettings, [type]: val};
+                        setVolumeSettings(newSettings);
+                        engineRef.current.state.settings = {
+                            musicVolume: newSettings.music,
+                            sfxVolume: newSettings.sfx
+                        };
+                        engineRef.current.saveSettings();
+                    }}
                 />
             )}
           </>
@@ -461,6 +473,7 @@ const App: React.FC = () => {
       isTaskComplete = engineRef.current.state.flags.carboniteDelivered;
       currentTaskText = "Deliver Carbonite to Engine (Use 'Interact' to pick up, move to Engine, 'Drop')";
   } else if (engineRef.current.state.flags.automationStarted) {
+      isTaskComplete = engineRef.current.state.flags.storageUnlocked;
       currentTaskText = "Let's automate refueling. Manual control corrupted. Need to support > 50% of fuel to unseal sealed sectors.";
   } else {
       currentTaskText = "Complete Boot Sequence";
@@ -509,21 +522,13 @@ const App: React.FC = () => {
                  onSelectEngine={(idx) => {
                    setSelectedStorageIndex(idx);
                    setSelectedGridType('engine');
-                   setModalType('ENGINE_MANAGE');
-                   // TRIGGER TASK COMPLETION: If Engine Index 1 (Generator) is clicked
-                   if (idx === 1 && !generatorInspected) {
-                       engineRef.current.inspectGenerator();
-                   }
+                   // Ignored in favor of onSelectTile, but kept for compatibility
                  }}
                  onSelectTile={(type, idx) => {
                      setSelectedStorageIndex(idx);
                      setSelectedGridType(type);
                      if (type === 'engine') {
                          setModalType('ENGINE_MANAGE');
-                         // TRIGGER TASK COMPLETION
-                         if (idx === 1 && !generatorInspected) {
-                             engineRef.current.inspectGenerator();
-                         }
                      }
                      else setModalType('BUFFER_MANAGE'); 
                  }}
@@ -532,7 +537,8 @@ const App: React.FC = () => {
                    // Just select, do not open modal automatically
                  }}
                  onOpenInspector={() => setModalType('BOT_INSPECT')}
-                 showSensor={showSensor}
+                 // SHOW SENSOR IF TOGGLED OR IF MANIPULATOR TAB IS ACTIVE
+                 showSensor={showSensor || activeTab === 'manipulator'}
                  zoom={zoom}
                  paused={paused}
                  panOffset={panOffset}
@@ -638,7 +644,7 @@ const App: React.FC = () => {
 
       {/* RIGHT SIDE: EDITOR PANEL */}
       <div 
-        className="flex flex-col h-full bg-slate-900 border-l border-slate-700 transition-[width] duration-500 ease-out overflow-hidden"
+        className={`flex flex-col h-full bg-slate-900 border-l border-slate-700 overflow-hidden ${!isResizing ? 'transition-[width] duration-500 ease-out' : ''}`}
         style={{ width: editorUnlocked ? editorWidth : 0 }}
       >
            <div className="flex-1 overflow-hidden relative">
@@ -687,11 +693,26 @@ const App: React.FC = () => {
         selectedStorageIndex={selectedStorageIndex}
         selectedGridType={selectedGridType}
         selectedBotId={selectedBotId}
-        onClose={() => setModalType('NONE')}
+        onClose={() => {
+            // If in-game and closing settings, invoke unpause logic
+            if (modalType === 'SETTINGS' && gameState === 'PLAYING') {
+                closePauseMenu();
+            } else {
+                setModalType('NONE');
+            }
+        }}
         onOpenModal={(type) => setModalType(type)}
         onResume={closePauseMenu}
         volumeSettings={volumeSettings}
-        onVolumeChange={(type, val) => setVolumeSettings(prev => ({...prev, [type]: val}))}
+        onVolumeChange={(type, val) => {
+            const newSettings = {...volumeSettings, [type]: val};
+            setVolumeSettings(newSettings);
+            engineRef.current.state.settings = {
+                musicVolume: newSettings.music,
+                sfxVolume: newSettings.sfx
+            };
+            engineRef.current.saveSettings();
+        }}
       />
 
     </div>

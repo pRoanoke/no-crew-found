@@ -141,14 +141,14 @@ export const BROKEN_MANIPULATOR_CODE = `
 const detected = manipulator.sensor();
 
 // WARNING: TARGETING MALFUNCTION
-// The system is currently locking onto ICE (Hazard).
+// The system is currently locking onto ItemType.ICE (Hazard).
 // CHANGE the target below to 'CARBONITE' to refuel!
 
-const target = detected.find(r => r.type === 'ICE'); 
+const target = detected.find(r => r.type === ItemType.ICE); 
 
 if (target) {
-   // Target acquired. Engaging grabber.
-   await manipulator.grab(target);
+   // Corrupted line detected!
+   await manipulator.gr0xb(target);
 }
 `.trim();
 
@@ -190,38 +190,13 @@ export const DEFAULT_BOT_CODE_RECRUIT = `// UNIT: ALPHA
 export const AUTOMATION_READY_CODE_RECRUIT = `// UNIT: ALPHA
 // MISSION: RETRIEVE & REFUEL
 // AUTOMATIC CONTROL ESTABLISHED
-// PREVIOUS ACTIONS DETECTED
+// PREVIOUS ACTIONS DETECTED >>
 
-// ...PREVIOUS COMMENTS
-// BASED ON PREVIOUS MOVES WE DETECT ALGORITHM
+// > await bot.move('right') 9 times
+// > await bot.take()
 
-// 1. Move to Buffer
-await bot.move('right')
-await bot.move('right')
-await bot.move('right')
-await bot.move('right')
-await bot.move('right')
-await bot.move('right')
-await bot.move('right')
-await bot.move('right')
-await bot.move('right')
-
-// 2. Pick up Carbonite
-await bot.take()
-
-// 3. Return to Engine
-await bot.move('left')
-await bot.move('left')
-await bot.move('left')
-await bot.move('left')
-await bot.move('left')
-await bot.move('left')
-await bot.move('left')
-await bot.move('left')
-await bot.move('left')
-
-// 4. Drop Fuel
-await bot.drop()
+// > await bot.move('left') 9 times
+// > await bot.drop()
 `.trim();
 
 export const AUTOMATION_READY_CODE_EXP = `// UNIT: ALPHA

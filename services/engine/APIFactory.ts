@@ -1,0 +1,122 @@
+
+import { GameState, Bot, Manipulator } from '../../types';
+import { 
+    CELL_SIZE, BASE_BOT_CAPACITY, BOT_CAPACITY_INC, BASE_BUFFER_STACK, BUFFER_STACK_INC, 
+    BASE_STACK_LIMIT, STACK_LIMIT_INC, BUFFER_GRID_WIDTH, BUFFER_GRID_HEIGHT,
+    ENGINE_GRID_WIDTH, ENGINE_GRID_HEIGHT, HALLWAY_GRID_WIDTH, HALLWAY_GRID_HEIGHT, BUFFER_START_X, BUFFER_START_Y
+} from '../../constants';
+import { WorldHelper } from './WorldHelper';
+import { IEngineCallbacks } from './BotSystem';
+
+export class APIFactory {
+    
+    static createManipulatorAPI(man: Manipulator, state: GameState, cb: IEngineCallbacks) {
+        return {
+            sensor: () => {
+                const r = (4.0 + man.rangeLevel * 2) * CELL_SIZE;
+                return state.resources.filter(res => {
+                    const dx = res.pos.x - man.pos.x;
+                    const dy = res.pos.y - man.pos.y;
+                    return (dx*dx + dy*dy) <= r*r;
+                }).map(r => ({ x: r.pos.x, y: r.pos.y, type: r.type, id: r.id, value: r.value }));
+            },
+            grab: (arg: any) => {
+                return new Promise<boolean>((resolve) => {
+                    if (man.cooldown > 0) { resolve(false); return; }
+                    
+                    const raw = cb.getCallerLine();
+                    if(raw !== -1) cb.emitLineChange('manipulator', cb.getRelativeLine(raw));
+
+                    if (arg && arg.id) {
+                        const res = state.resources.find(r => r.id === arg.id);
+                        if (res) {
+                            man.targetResourceId = arg.id;
+                            man.targetPos = { x: res.pos.x, y: res.pos.y };
+                            man.cooldown = man.maxCooldown;
+                            
+                            const i = setInterval(() => {
+                                if (man.crashed || !man.isRunning) { clearInterval(i); resolve(false); }
+                                if (man.cooldown === 0) { clearInterval(i); resolve(!!man.holding); }
+                            }, 100);
+                            return;
+                        }
+                    }
+                    resolve(false);
+                });
+            }
+        };
+    }
+
+    static createBotAPI(bot: Bot, state: GameState, cb: IEngineCallbacks) {
+        const queueAction = (type: string, payload?: any) => {
+            return new Promise<void>((resolve, reject) => {
+                const raw = cb.getCallerLine();
+                const line = raw !== -1 ? cb.getRelativeLine(raw) : undefined;
+                bot.actionQueue.push({ type: type as any, payload, resolve, reject, lineNumber: line });
+            });
+        };
+
+        return {
+            get x() { return bot.pos.x; },
+            get y() { return bot.pos.y; },
+            get tile() { return { x: Math.floor(bot.pos.x / CELL_SIZE), y: Math.floor(bot.pos.y / CELL_SIZE) }; },
+            get carry() { return bot.holding.length; },
+            get capacity() { return BASE_BOT_CAPACITY + (bot.carryLevel * BOT_CAPACITY_INC); },
+            get id() { return bot.id; },
+
+            hasItem: () => bot.holding.length > 0,
+            peekTile: () => {
+                const c = WorldHelper.getCellAt(state, bot.pos.x, bot.pos.y);
+                return c ? JSON.parse(JSON.stringify(c.cell.items)) : [];
+            },
+            check: () => {
+                const c = WorldHelper.getCellAt(state, bot.pos.x, bot.pos.y);
+                return c ? { type: c.type, items: c.cell.items.map(i => i.type) } : null;
+            },
+            inspect: () => ({
+                up: WorldHelper.inspectTile(state, bot.pos.x, bot.pos.y - CELL_SIZE),
+                down: WorldHelper.inspectTile(state, bot.pos.x, bot.pos.y + CELL_SIZE),
+                left: WorldHelper.inspectTile(state, bot.pos.x - CELL_SIZE, bot.pos.y),
+                right: WorldHelper.inspectTile(state, bot.pos.x + CELL_SIZE, bot.pos.y)
+            }),
+            canMove: (dir: string) => {
+                let dx=0, dy=0;
+                if (dir === 'up') dy = -CELL_SIZE; else if (dir === 'down') dy = CELL_SIZE; else if (dir === 'left') dx = -CELL_SIZE; else if (dir === 'right') dx = CELL_SIZE;
+                const c = WorldHelper.getCellAt(state, bot.pos.x + dx, bot.pos.y + dy);
+                return !!(c && c.cell.unlocked);
+            },
+            scanBuffer: () => {
+                const c = state.bufferGrid.find(c => c.items.length > 0);
+                if (c) return { x: c.x, y: c.y, count: c.items.length };
+                return { x: BUFFER_START_X + BUFFER_GRID_WIDTH/2, y: BUFFER_START_Y + BUFFER_GRID_HEIGHT/2, count: 0 };
+            },
+            getGridPos: () => {
+                const info = WorldHelper.getCellAt(state, bot.pos.x, bot.pos.y);
+                if (!info) return null;
+                const p = WorldHelper.getGridPos(bot.pos.x, bot.pos.y, info.type);
+                return p ? { room: info.type, ...p } : null;
+            },
+
+            move: (dir: string) => queueAction('MOVE', dir),
+            take: () => queueAction('TAKE'),
+            drop: () => queueAction('DROP'),
+            takeOne: (arg?: any) => queueAction('TAKE_ONE', arg),
+            dropOne: () => queueAction('DROP_ONE')
+        };
+    }
+
+    static createRoomsAPI(state: GameState) {
+        const getStats = (grid: any[], w: number, h: number, maxStackBase: number, level: number, inc: number) => {
+            return {
+                width: w / CELL_SIZE, height: h / CELL_SIZE,
+                maxStack: maxStackBase + (level * inc),
+                totalItems: grid.reduce((a,c) => a + c.items.length, 0)
+            };
+        };
+        return {
+            buffer: getStats(state.bufferGrid, BUFFER_GRID_WIDTH, BUFFER_GRID_HEIGHT, BASE_BUFFER_STACK, state.bufferStackLevel, BUFFER_STACK_INC),
+            engine: { ...getStats(state.engineGrid, ENGINE_GRID_WIDTH, ENGINE_GRID_HEIGHT, BASE_STACK_LIMIT, state.stackLevel, STACK_LIMIT_INC), fuel: state.fuel, maxFuel: state.maxFuel },
+            hallway: { width: HALLWAY_GRID_WIDTH / CELL_SIZE, height: HALLWAY_GRID_HEIGHT / CELL_SIZE }
+        };
+    }
+}
