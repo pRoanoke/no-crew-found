@@ -44,7 +44,7 @@ const App: React.FC = () => {
   const initialBotY = BUFFER_START_Y + (CELL_SIZE / 2);
   
   // Pan Offset formula: (CANVAS_CENTER) - TARGET_POS
-  const [zoom, setZoom] = useState(2.0);
+  const [zoom, setZoom] = useState(1.5);
   const [panOffset, setPanOffset] = useState({ 
       x: (CANVAS_WIDTH / 2) - initialBotX, 
       y: (CANVAS_HEIGHT / 2) - initialBotY 
@@ -163,37 +163,46 @@ const App: React.FC = () => {
 
   // Handle SFX Trigger events from GameEngine
     useEffect(() => {
-        // Map to track last play timestamp per sound
         const lastPlayMap = new Map<string, number>();
-        const cooldown = 100; // milliseconds debounce per sound
 
         const handleSfx = (e: any) => {
-            const { id, x, y } = e.detail;
-            console.log(id);
+            const { id, x, y, maxDistance = 1200, cooldown = 50 } = e.detail;
 
 
-            // Check debounce
             const now = Date.now();
             const lastPlay = lastPlayMap.get(id) || 0;
             if (now - lastPlay < cooldown) return; // Skip if within cooldown
             lastPlayMap.set(id, now);
 
-            // Calculate spatial volume
-            const camCenterX = -panOffset.x + CANVAS_WIDTH / 2;
-            const camCenterY = -panOffset.y + CANVAS_HEIGHT / 2;
-            const dx = x - camCenterX;
-            const dy = y - camCenterY;
-            const dist = Math.sqrt(dx * dx + dy * dy);
-            const maxDist = 1200;
+            // Spatio ensures x and y presented
+            let vol = 1;
+            if (x && y) {
+                // Calculate spatial volume
+                const camCenterX = -panOffset.x + CANVAS_WIDTH / 2;
+                const camCenterY = -panOffset.y + CANVAS_HEIGHT / 2;
+                const dx = x - camCenterX;
+                const dy = y - camCenterY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
 
-            let vol = Math.max(0, 1 - dist / maxDist);
-            vol = vol * Math.min(1.5, zoom);
+                const spatialCoefficient = 2;
+
+                vol = Math.max(0, 1 - (dist / maxDistance) * spatialCoefficient) * Math.min(1.5, zoom);
+            }
 
             audioManager.playSfx(id, vol);
         };
 
+        const handleSfxStop = (e: any) => {
+            const { id } = e.detail;
+            audioManager.stopSfx(id);
+        };
+
         window.addEventListener('sfx-trigger', handleSfx);
-        return () => window.removeEventListener('sfx-trigger', handleSfx);
+        window.addEventListener('sfx-stop', handleSfxStop);
+        return () => {
+            window.removeEventListener('sfx-trigger', handleSfx);
+            window.removeEventListener('sfx-stop', handleSfxStop);
+        };
     }, [panOffset, zoom]);
 
     // Global Click Listener for UI SFX
@@ -314,13 +323,32 @@ const App: React.FC = () => {
     } else if (engineRef.current.state.flags.automationStarted) {
         isTaskComplete = engineRef.current.state.flags.storageUnlocked;
         currentTaskText = "Let's automate refueling. Manual control corrupted. Need to support > 50% of fuel to unseal sealed sectors.";
+    } else if (engineRef.current.state.flags.storageUnlocked) {
+        isTaskComplete = engineRef.current.state.flags.storageUnlocked;
+        currentTaskText = "Demo completed";
     } else {
         currentTaskText = "Complete Boot Sequence";
     }
 
+    const prevTaskRef = useRef(currentTaskText);
+    const prevCompleteRef = useRef(isTaskComplete);
+
     useEffect(() => {
-        audioManager.playSfx('task-completed', 1);
-    }, [currentTaskText]);
+        if (gameState === 'MENU') return;
+
+        // If task text changes (new task) or completion status flips to true
+        if (prevTaskRef.current !== currentTaskText) {
+            audioManager.playSfx('task-complete');
+            prevTaskRef.current = currentTaskText;
+        }
+
+        if (!prevCompleteRef.current && isTaskComplete) {
+            audioManager.playSfx('task-complete');
+            prevCompleteRef.current = true;
+        } else if (!isTaskComplete) {
+            prevCompleteRef.current = false;
+        }
+    }, [currentTaskText, isTaskComplete, gameState]);
 
   const handleUpdateManipulator = (code: string) => {
     setManipulatorCode(code);
@@ -436,7 +464,7 @@ const App: React.FC = () => {
       engineRef.current.setPaused(true); // Always start paused
       
       // Reset view to center on bot for new game
-      setZoom(2.0);
+      setZoom(1.5);
       if (firstBot) {
          setPanOffset({
              x: (CANVAS_WIDTH / 2) - firstBot.pos.x,
@@ -487,7 +515,6 @@ const App: React.FC = () => {
           </>
       );
   }
-
   // Drift Calc for UI
   const driftPercent = Math.round(10 + (fuel / MAX_FUEL_CAPACITY) * 90);
 

@@ -45,8 +45,8 @@ export class GameStateManager {
             { id: 'door-buffer-hall', x: BUFFER_START_X, y: BUFFER_START_Y + (BUFFER_GRID_HEIGHT/2), width: 6, height: BUFFER_GRID_HEIGHT, vertical: true, openFactor: 0 }, 
             { id: 'door-hall-engine', x: ENGINE_START_X + ENGINE_GRID_WIDTH, y: ENGINE_START_Y + (ENGINE_GRID_HEIGHT/2), width: 6, height: ENGINE_GRID_HEIGHT, vertical: true, openFactor: 0 },
             // Keeping internal dividers between sectors
-            { id: 'door-quarters-storage', x: STORAGE_START_X, y: STORAGE_START_Y + (STORAGE_GRID_HEIGHT/2), width: 6, height: 24, vertical: true, openFactor: 0 },
-            { id: 'door-mining-lab', x: LAB_START_X, y: LAB_START_Y + (LAB_GRID_HEIGHT/2), width: 6, height: 24, vertical: true, openFactor: 0 }
+            // { id: 'door-quarters-storage', x: STORAGE_START_X, y: STORAGE_START_Y + (STORAGE_GRID_HEIGHT/2), width: 6, height: 24, vertical: true, openFactor: 0 },
+            // { id: 'door-mining-lab', x: LAB_START_X, y: LAB_START_Y + (LAB_GRID_HEIGHT/2), width: 6, height: 24, vertical: true, openFactor: 0 }
         ];
         
         const initialResources: Resource[] = [];

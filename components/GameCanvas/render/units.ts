@@ -72,7 +72,7 @@ export const drawBots = (ctx: CanvasRenderingContext2D, bots: Bot[], fuel: numbe
             ctx.lineWidth = 1;
             ctx.beginPath();
             // Position at front (radius 8, so x=5 with width 4 overlaps slightly and sticks out)
-            ctx.rect(5, -3, 4, 6);
+            ctx.rect(-2.5, 5, 5, 5);
             ctx.fill();
             ctx.stroke();
         }

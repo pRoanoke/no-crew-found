@@ -16,9 +16,11 @@ export class RoomSystem {
     }
 
     private static updateFuel(state: GameState, cb: IEngineCallbacks) {
-        console.log('fuel')
         const now = performance.now();
         if (state.fuel > 0) {
+            if (state.tick % 64 === 0) {
+                window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id: 'engine-burn', x: ENGINE_START_X, y: ENGINE_START_Y, maxDistance: 200 } }));
+            }
             state.fuel = Math.max(0, state.fuel - FUEL_CONSUMPTION_RATE);
         }
 

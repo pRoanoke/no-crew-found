@@ -124,12 +124,12 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   }, [activeTab]);
 
   const setupLinting = () => {
-  if (!monacoRef.current || !editorRef.current) return;
+  if (!monacoRef.current || !editorRef.current) return null;
 
   const monaco = monacoRef.current;
   const editor = editorRef.current;
   const model = editor.getModel();
-  if (!model) return;
+  if (!model) return null;
 
   const validateCustomRules = () => {
     const code = model.getValue();
@@ -197,6 +197,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
       if (m.severity !== 8) return false;
       if (m.code == 1375 || m.code == '1375') return false;
       if (m.code == 1378 || m.code == '1378') return false;
+      if (m.code == 1108 || m.code == '1108') return false;
       return true;
     });
 
@@ -298,7 +299,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({
         noSemanticValidation: false,
         noSyntaxValidation: false,
-        diagnosticCodesToIgnore: [1375, 1378]
+        diagnosticCodesToIgnore: [1108, 1375, 1378]
     });
 
     // ===== SELECTION TRACKING =====

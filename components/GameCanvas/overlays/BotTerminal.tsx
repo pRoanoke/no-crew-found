@@ -37,13 +37,14 @@ const BotTerminalDisplay: React.FC<BotTerminalProps> = ({ logs, onStep, onMount,
 
     // DEFINITIONS
     const STANDARD_SEQUENCE: SequenceStep[] = [
-        { text: "> CONNECTION TO THE UNIT", stepId: 0, processTime: 800, status: 'OK' },
-        { text: "> SETUP INITIAL LIGHTS", stepId: 1, processTime: 1200, status: 'OK' }, 
-        { text: "> TAKING MANUAL CONTROL", stepId: 2, processTime: 500, status: 'OK' }  
+        { text: "> LOCATE THE UNIT", stepId: 0, processTime: 400, status: 'OK' },
+        { text: "> CONNECT TO THE UNIT", stepId: 0, processTime: 400, status: 'OK' },
+        { text: "> SETUP INITIAL LIGHTS", stepId: 1, processTime: 1200, status: 'OK' },
+        { text: "> TAKING MANUAL CONTROL", stepId: 2, processTime: 500, status: 'OK' }
     ];
 
     const CORRUPTED_SEQUENCE: SequenceStep[] = [
-        { text: "> RADIO INTERFERENCE DETECTED", processTime: 1200 },
+        { text: "> RADIO INTERFERENCE DETECTED", processTime: 500 },
         { text: "> MANUAL CONTROL", processTime: 2000, status: 'FAILED' },
         { text: "> FORCED AUTOMATION PROTOCOL", processTime: 1000, status: 'OK' },
     ];
@@ -82,11 +83,13 @@ const BotTerminalDisplay: React.FC<BotTerminalProps> = ({ logs, onStep, onMount,
             const step = sequence[lineIdx];
 
             if (mode === 'TYPING') {
+                window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id: 'type-ui', cooldown: 50 } }));
                 if (charIdx < step.text.length) {
                     setCurrentLine(step.text.substring(0, charIdx + 1));
                     stateRef.current.charIdx++;
                     timer = setTimeout(tick, 30); // Typing Speed
                 } else {
+                    window.dispatchEvent(new CustomEvent('sfx-stop', { detail: { id: 'type-ui' } }));
                     stateRef.current.mode = 'PROCESSING';
                     setProcessingState({ active: true, frame: 0, dots: '' });
                     

@@ -60,7 +60,7 @@ export class GameEngine {
       // Run Systems
       RoomSystem.update(this.state, cb);
       PhysicsSystem.update(this.state, (id, x, y) => {
-          window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id, x, y } }));
+          window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id, x, y, maxDistance: 500 } }));
       });
       ManipulatorSystem.update(this.state, cb);
       BotSystem.update(this.state, cb);

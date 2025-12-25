@@ -132,7 +132,7 @@ const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onContinue, onSettings, 
             </h1>
         </div>
 
-        <p className="text-slate-500 text-xs tracking-[0.8em] uppercase mb-12 animate-pulse">Modular Automation Ship</p>
+        <p className="text-slate-400 text-xs tracking-[0.8em] uppercase mb-12 animate-pulse">Modular Automation Ship</p>
         
         {showConfirm ? (
             <div className="bg-slate-900 border border-red-500/50 p-8 rounded-lg shadow-2xl animate-fade-in mx-4 w-full">
@@ -190,8 +190,8 @@ const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onContinue, onSettings, 
                  EXIT
                </button>
                
-               <div className="mt-8 text-[10px] text-slate-600 font-mono">
-                 v0.0.1a &bull; SYSTEM READY
+               <div className="mt-8 text-[10px] text-slate-400 font-mono">
+                 v0.0.2a &bull; SYSTEM READY
                </div>
             </div>
         )}

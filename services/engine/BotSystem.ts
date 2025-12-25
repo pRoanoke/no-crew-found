@@ -145,7 +145,7 @@ export class BotSystem {
                 const dist = Math.sqrt(dx*dx + dy*dy);
                 const speed = bot.speed;
                 bot.currentVelocity = { x: (dx/dist)*speed, y: (dy/dist)*speed };
-                window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id: 'robot-move', x: bot.pos.x, y: bot.pos.y } }));
+                window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id: 'robot-move', x: bot.pos.x, y: bot.pos.y, maxDistance: 400 } }));
             } else {
                 if (action.reject) action.reject("Wall or locked sector");
                 else {

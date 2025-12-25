@@ -1,15 +1,16 @@
 
 import { GameState, Bot, Manipulator } from '../../types';
-import { 
-    CELL_SIZE, BASE_BOT_CAPACITY, BOT_CAPACITY_INC, BASE_BUFFER_STACK, BUFFER_STACK_INC, 
+import {
+    CELL_SIZE, BASE_BOT_CAPACITY, BOT_CAPACITY_INC, BASE_BUFFER_STACK, BUFFER_STACK_INC,
     BASE_STACK_LIMIT, STACK_LIMIT_INC, BUFFER_GRID_WIDTH, BUFFER_GRID_HEIGHT,
     ENGINE_GRID_WIDTH, ENGINE_GRID_HEIGHT, HALLWAY_GRID_WIDTH, HALLWAY_GRID_HEIGHT, BUFFER_START_X, BUFFER_START_Y
 } from '../../constants';
 import { WorldHelper } from './WorldHelper';
 import { IEngineCallbacks } from './BotSystem';
+import { PhysicsSystem } from './PhysicsSystem';
 
 export class APIFactory {
-    
+
     static createManipulatorAPI(man: Manipulator, state: GameState, cb: IEngineCallbacks) {
         return {
             sensor: () => {
@@ -24,11 +25,11 @@ export class APIFactory {
                 return new Promise<boolean>((resolve) => {
                     // Block if already holding or busy
                     if (man.cooldown > 0 || man.holding) { resolve(false); return; }
-                    
+
                     // SAFETY CHECK: Buffer Full?
                     const maxStack = BASE_BUFFER_STACK + (state.bufferStackLevel * BUFFER_STACK_INC);
                     const hasSpace = state.bufferGrid.some(c => c.items.length < maxStack);
-                    
+
                     if (!hasSpace) {
                         cb.log('Manipulator', 'Buffer Full. Grab Aborted.', 'error');
                         resolve(false);
@@ -42,9 +43,23 @@ export class APIFactory {
                         const res = state.resources.find(r => r.id === arg.id);
                         if (res) {
                             man.targetResourceId = arg.id;
-                            man.targetPos = { x: res.pos.x, y: res.pos.y };
+
+                            // --- PREDICTIVE AIMING ---
+                            // Calculate where the resource will be when the arm extends
+                            const driftMod = PhysicsSystem.getDriftMod(state);
+                            const animationSpeed = state.fuel > 0 ? 1.5 : 0.5; // Matches ManipulatorSystem update logic
+
+                            // Peak extension is at 50% of the cooldown cycle.
+                            // cooldown ticks = maxCooldown
+                            // ticks to reach target = (maxCooldown / 2) / animationSpeed
+                            const ticksToImpact = (man.maxCooldown / 2) / animationSpeed;
+
+                            // Project position: x - speed * drift * ticks
+                            const predictedX = res.pos.x - (res.driftSpeed * driftMod * ticksToImpact);
+
+                            man.targetPos = { x: predictedX, y: res.pos.y };
                             man.cooldown = man.maxCooldown;
-                            
+
                             const i = setInterval(() => {
                                 if (man.crashed || !man.isRunning) { clearInterval(i); resolve(false); }
                                 if (man.cooldown === 0) { clearInterval(i); resolve(!!man.holding); }
@@ -113,7 +128,7 @@ export class APIFactory {
             drop: () => queueAction('DROP'),
             takeOne: (arg?: any) => queueAction('TAKE_ONE', arg),
             dropOne: () => queueAction('DROP_ONE'),
-            
+
             // New Time Functions
             wait: (ms: number) => queueAction('WAIT', ms),
             waitFor: async (condition: () => boolean) => {

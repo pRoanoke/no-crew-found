@@ -20,9 +20,9 @@ const GeneratorDiagnosticModal: React.FC<GeneratorDiagnosticModalProps> = ({ eng
                 </div>
 
                 <div className="font-mono text-red-500 text-lg space-y-2 mb-8 text-center leading-relaxed">
-                    <p className="animate-pulse">ERROR STATE..... OUT OF FUEL</p>
-                    <p>LAST REFUELING ... LONG TIME AGO</p>
-                    <p>REQUIRED ... CARBONITE</p>
+                    <p className="animate-pulse">ERROR STATE: OUT OF FUEL</p>
+                    <p>LAST REFUELING: LONG TIME AGO</p>
+                    <p>REQUIRED: CARBONITE</p>
                     <p>CARBONITE IS DETECTED ACROSS SPACE JUNK</p>
                 </div>
 
@@ -31,9 +31,9 @@ const GeneratorDiagnosticModal: React.FC<GeneratorDiagnosticModalProps> = ({ eng
                         engine.inspectGenerator();
                         onClose();
                     }}
-                    className="px-6 py-2 bg-red-900/20 hover:bg-red-900/40 border border-red-800 text-red-500 font-mono font-bold tracking-widest hover:text-red-400 transition-colors z-20"
+                    className="px-6 py-2 bg-green-900/20 hover:bg-green-900/40 border border-green-800 text-green-500 font-mono font-bold tracking-widest hover:text-green-400 transition-colors z-20"
                 >
-                    CONNECT TO THE INTERFACE
+                    &gt; ENABLE MANIPULATOR INTERFACE
                 </button>
              </div>
         </div>
