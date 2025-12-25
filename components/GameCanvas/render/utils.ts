@@ -1,0 +1,59 @@
+import { 
+    SHIP_NOSE_X, SHIP_CENTER_Y, BUFFER_START_X, BUFFER_START_Y, BUFFER_GRID_WIDTH, BUFFER_GRID_HEIGHT,
+    HALLWAY_START_Y, STORAGE_START_X, STORAGE_GRID_WIDTH, STORAGE_START_Y, STORAGE_GRID_HEIGHT,
+    QUARTERS_START_X, QUARTERS_START_Y, QUARTERS_GRID_WIDTH, QUARTERS_GRID_HEIGHT,
+    ENGINE_START_X, ENGINE_START_Y, ENGINE_GRID_WIDTH, ENGINE_GRID_HEIGHT,
+    HALLWAY_GRID_HEIGHT, MINING_START_X, MINING_START_Y, MINING_GRID_WIDTH, MINING_GRID_HEIGHT,
+    LAB_START_X, LAB_START_Y, LAB_GRID_WIDTH, LAB_GRID_HEIGHT
+} from '../../../constants';
+
+export const defineShipPath = (ctx: CanvasRenderingContext2D) => {
+    ctx.beginPath();
+    // Start Nose Tip (Rightmost point)
+    ctx.moveTo(SHIP_NOSE_X, SHIP_CENTER_Y);
+    
+    // 1. Top Edge: Buffer connects directly to Nose
+    // Buffer Top Right
+    ctx.lineTo(BUFFER_START_X + BUFFER_GRID_WIDTH, BUFFER_START_Y + 10); 
+    ctx.lineTo(BUFFER_START_X + BUFFER_GRID_WIDTH, BUFFER_START_Y);
+    // Buffer Top
+    ctx.lineTo(BUFFER_START_X, BUFFER_START_Y);
+    // Hallway Top (Right side up to Storage)
+    ctx.lineTo(STORAGE_START_X + STORAGE_GRID_WIDTH, BUFFER_START_Y);
+    
+    // 2. Storage Wing (Top Right)
+    ctx.lineTo(STORAGE_START_X + STORAGE_GRID_WIDTH, STORAGE_START_Y);
+    ctx.lineTo(STORAGE_START_X, STORAGE_START_Y);
+    
+    // 3. Quarters Wing (Top Left)
+    ctx.lineTo(QUARTERS_START_X, QUARTERS_START_Y);
+    
+    // 4. Engine Connection (Far Left)
+    ctx.lineTo(QUARTERS_START_X, HALLWAY_START_Y); // Quarters Bottom Left meets Hallway Top Left
+    ctx.lineTo(ENGINE_START_X + ENGINE_GRID_WIDTH, HALLWAY_START_Y);
+    ctx.lineTo(ENGINE_START_X + ENGINE_GRID_WIDTH, ENGINE_START_Y);
+    ctx.lineTo(ENGINE_START_X, ENGINE_START_Y);
+    ctx.lineTo(ENGINE_START_X, ENGINE_START_Y + ENGINE_GRID_HEIGHT);
+    ctx.lineTo(ENGINE_START_X + ENGINE_GRID_WIDTH, ENGINE_START_Y + ENGINE_GRID_HEIGHT);
+    ctx.lineTo(ENGINE_START_X + ENGINE_GRID_WIDTH, HALLWAY_START_Y + HALLWAY_GRID_HEIGHT);
+    
+    // 5. Mining Bay (Bottom Left)
+    ctx.lineTo(MINING_START_X, HALLWAY_START_Y + HALLWAY_GRID_HEIGHT); 
+    ctx.lineTo(MINING_START_X, MINING_START_Y + MINING_GRID_HEIGHT);
+    ctx.lineTo(MINING_START_X + MINING_GRID_WIDTH, MINING_START_Y + MINING_GRID_HEIGHT);
+    
+    // 6. Lab (Bottom Right)
+    ctx.lineTo(LAB_START_X, LAB_START_Y + LAB_GRID_HEIGHT); 
+    ctx.lineTo(LAB_START_X + LAB_GRID_WIDTH, LAB_START_Y + LAB_GRID_HEIGHT);
+    ctx.lineTo(LAB_START_X + LAB_GRID_WIDTH, HALLWAY_START_Y + HALLWAY_GRID_HEIGHT);
+    
+    // 7. Back to Buffer Bottom
+    ctx.lineTo(BUFFER_START_X, HALLWAY_START_Y + HALLWAY_GRID_HEIGHT); 
+    ctx.lineTo(BUFFER_START_X, BUFFER_START_Y + BUFFER_GRID_HEIGHT);
+    ctx.lineTo(BUFFER_START_X + BUFFER_GRID_WIDTH, BUFFER_START_Y + BUFFER_GRID_HEIGHT);
+    ctx.lineTo(BUFFER_START_X + BUFFER_GRID_WIDTH, BUFFER_START_Y + BUFFER_GRID_HEIGHT - 10);
+    
+    // Close at Nose
+    ctx.lineTo(SHIP_NOSE_X, SHIP_CENTER_Y);
+    ctx.closePath();
+};

@@ -1,0 +1,372 @@
+
+import { GameState, LogEntry, ModalType, Toast } from '../types';
+import { 
+    MANIPULATOR_UPGRADE_COSTS, BUFFER_UPGRADE_COSTS, BOT_UPGRADE_COSTS, 
+    BASE_BUFFER_STACK, BUFFER_STACK_INC, BASE_BOT_CAPACITY, BOT_CAPACITY_INC,
+    AUTOMATION_READY_CODE_RECRUIT, AUTOMATION_READY_CODE_EXP,
+    DEFAULT_BOT_CODE_RECRUIT, DEFAULT_BOT_CODE_EXP
+} from '../constants';
+
+import { GameStateManager } from './engine/GameStateManager';
+import { PhysicsSystem } from './engine/PhysicsSystem';
+import { BotSystem, IEngineCallbacks } from './engine/BotSystem';
+import { ManipulatorSystem } from './engine/ManipulatorSystem';
+import { RoomSystem } from './engine/RoomSystem';
+
+export class GameEngine {
+  public state: GameState;
+  
+  // Callbacks
+  private logCallback: ((logs: LogEntry[]) => void) | null = null;
+  private creditsCallback: ((credits: number) => void) | null = null;
+  private pausedChangeCallback: ((paused: boolean) => void) | null = null;
+  private modalCallback: ((type: ModalType) => void) | null = null;
+  private toastCallback: ((toast: Toast) => void) | null = null;
+
+  // Stack Trace Calibration
+  private static stackOffset: number = 0;
+  private static isCalibrated: boolean = false;
+
+  constructor() {
+    this.calibrateStack();
+    this.state = GameStateManager.getInitialState();
+    GameStateManager.loadGame(this.state);
+    window.addEventListener('beforeunload', () => { this.saveGame(); });
+    
+    // expose modal trigger for subsystems (legacy fallback, prefer callback)
+    (window as any).triggerModal = (type: ModalType) => {
+        if(this.modalCallback) this.modalCallback(type);
+    };
+  }
+
+  // --- ORCHESTRATION ---
+
+  public update(manipulatorCode: string) {
+      if (this.state.paused) return;
+      
+      this.state.tick++;
+      
+      // Pass this as IEngineCallbacks
+      const cb: IEngineCallbacks = {
+          log: (s, m, t) => this.log(s, m, t),
+          showToast: (t, m, type) => this.showToast(t, m, type),
+          save: () => this.saveGame(),
+          emitLineChange: (id, l) => this.emitLineChange(id, l),
+          getCallerLine: () => this.getCallerLine(),
+          getRelativeLine: (raw) => this.getRelativeLine(raw),
+          triggerModal: (type) => { if(this.modalCallback) this.modalCallback(type); }
+      };
+
+      // Run Systems
+      RoomSystem.update(this.state, cb);
+      PhysicsSystem.update(this.state, (id, x, y) => {
+          window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id, x, y } }));
+      });
+      ManipulatorSystem.update(this.state, cb);
+      BotSystem.update(this.state, cb);
+
+      // Persist occasionally
+      if (this.state.tick % 1800 === 0) { this.saveGame(); }
+      if (this.state.tick % 10 === 0 && this.logCallback) { this.logCallback(this.state.logs); } 
+      
+      this.handlePauseLogic();
+  }
+
+  private handlePauseLogic() {
+      if (this.state.stepMode === 'PRIMING') { 
+          this.state.stepMode = 'STEPPING'; 
+          this.state.pauseRequested = true; 
+      }
+      if (this.state.pauseRequested) {
+          const manIdle = this.state.manipulator.state === 'IDLE';
+          const botsIdle = !this.state.bots.some(b => b.active && !b.crashed && (b.currentAction || b.actionQueue.length > 0));
+          
+          if (manIdle && botsIdle) {
+              this.state.paused = true; 
+              this.state.pauseRequested = false; 
+              if (this.state.stepMode === 'STEPPING') { this.state.stepMode = 'NONE'; } 
+              if (this.pausedChangeCallback) this.pausedChangeCallback(true); 
+          }
+      }
+  }
+
+  // --- STATE MUTATORS (Public API) ---
+
+  public saveGame() { GameStateManager.saveGame(this.state); }
+  public saveSettings() { GameStateManager.saveSettings(this.state.settings); }
+  public hasSave() { return GameStateManager.hasSave(); }
+  public resetState() { 
+      localStorage.removeItem('void_scripter_save_v15'); 
+      this.state = GameStateManager.getInitialState(); 
+      this.state.paused = true;
+      if(this.creditsCallback) this.creditsCallback(this.state.credits);
+      if(this.pausedChangeCallback) this.pausedChangeCallback(true);
+  }
+
+  public setPaused(p: boolean) {
+      if(p) this.state.pauseRequested = true;
+      else {
+          this.state.paused = false;
+          this.state.pauseRequested = false;
+          this.state.stepMode = 'NONE';
+          if(this.pausedChangeCallback) this.pausedChangeCallback(false);
+      }
+  }
+
+  // --- INTERACTION ---
+
+  public inspectGenerator() {
+      if (!this.state.flags.generatorInspected) {
+          this.state.flags.generatorInspected = true;
+          this.state.flags.editorUnlocked = true;
+          this.saveGame();
+          this.showToast("System Unlock", "Terminal Access Granted.", 'mission');
+          if (this.creditsCallback) this.creditsCallback(this.state.credits);
+      }
+  }
+
+  public manualBotMove(id: string, dir: string) {
+      const bot = this.state.bots.find(b => b.id === id);
+      if (bot && !bot.crashed && !bot.currentAction && bot.actionQueue.length === 0) {
+          this.log(bot.name, `Manual: move('${dir}')`, 'user');
+          bot.logs.push(`> Manual: move('${dir}')`);
+          if(bot.logs.length > 50) bot.logs.shift();
+          bot.actionQueue.push({ type: 'MOVE', payload: dir });
+          this.saveGame();
+      }
+  }
+
+  public manualBotAction(id: string, type: 'TAKE'|'DROP') {
+      const bot = this.state.bots.find(b => b.id === id);
+      if (bot && !bot.crashed && !bot.currentAction && bot.actionQueue.length === 0) {
+          this.log(bot.name, `Manual: ${type}`, 'user');
+          bot.logs.push(`> Manual: ${type}`);
+          if(bot.logs.length > 50) bot.logs.shift();
+          
+          // GENERATOR INTERACTION LOGIC
+          // Check if bot is near the Generator tile (Index 1 of Engine Grid) and trying to Interact (TAKE)
+          if (type === 'TAKE' && !this.state.flags.generatorInspected) {
+             const generatorTile = this.state.engineGrid[1];
+             if (generatorTile) {
+                 const dx = bot.pos.x - generatorTile.x;
+                 const dy = bot.pos.y - generatorTile.y;
+                 const dist = Math.sqrt(dx*dx + dy*dy);
+                 
+                 // 30px interaction radius
+                 if (dist < 30) { 
+                     if(this.modalCallback) this.modalCallback('GENERATOR_DIAGNOSTIC'); 
+                     return; 
+                 }
+             }
+          }
+
+          bot.actionQueue.push({ type });
+          this.saveGame();
+      }
+  }
+
+  // --- UPGRADES & UTILS ---
+
+  public upgradeManipulator(type: 'RANGE'|'SPEED') {
+      const man = this.state.manipulator;
+      const level = type === 'RANGE' ? man.rangeLevel : man.speedLevel;
+      const costs = type === 'RANGE' ? MANIPULATOR_UPGRADE_COSTS.RANGE : MANIPULATOR_UPGRADE_COSTS.SPEED;
+      const cost = costs[level + 1];
+      
+      if (cost && this.state.credits >= cost) {
+          this.state.credits -= cost;
+          if (type === 'RANGE') man.rangeLevel++;
+          else {
+              man.speedLevel++;
+              man.maxCooldown = Math.max(10, 60 - (man.speedLevel * 10));
+          }
+          this.log('System', `Manipulator ${type} Upgraded`);
+          if(this.creditsCallback) this.creditsCallback(this.state.credits);
+          this.saveGame();
+      }
+  }
+
+  public upgradeBuffer(type: 'STACK') {
+      const cost = BUFFER_UPGRADE_COSTS.STACK[this.state.bufferStackLevel + 1];
+      if (cost && this.state.credits >= cost) {
+          this.state.credits -= cost;
+          this.state.bufferStackLevel++;
+          this.log('System', `Buffer Stack Limit: ${BASE_BUFFER_STACK + this.state.bufferStackLevel * BUFFER_STACK_INC}`);
+          if(this.creditsCallback) this.creditsCallback(this.state.credits);
+          this.saveGame();
+      }
+  }
+
+  public upgradeBot(id: string) {
+      const bot = this.state.bots.find(b => b.id === id);
+      if(bot) {
+          const cost = BOT_UPGRADE_COSTS.CARRY[bot.carryLevel + 1];
+          if (cost && this.state.credits >= cost) {
+              this.state.credits -= cost;
+              bot.carryLevel++;
+              this.log('System', `${bot.name} Carry Upgraded`);
+              if(this.creditsCallback) this.creditsCallback(this.state.credits);
+              this.saveGame();
+          }
+      }
+  }
+
+  public sellResourcesInCell(type: any, index: number) {
+      let grid = this.state.bufferGrid;
+      if (type === 'engine') grid = this.state.engineGrid;
+      // ... others omitted for brevity, simple logic
+      const cell = grid[index];
+      if (cell && cell.items.length > 0) {
+          cell.items = [];
+          this.log('System', 'Incinerated.');
+          this.saveGame();
+      }
+  }
+
+  public triggerBotExecution(id: string, code?: string) {
+      const bot = this.state.bots.find(b => b.id === id);
+      if(bot) {
+          if(code) bot.code = code;
+          bot.active = true;
+          bot.triggerOnce = true;
+          bot.crashed = false;
+          bot.runId++;
+          bot.isRunning = false;
+      }
+  }
+
+  public updateBotCode(id: string, code: string) {
+      const bot = this.state.bots.find(b => b.id === id);
+      if(bot) { bot.code = code; bot.crashed = false; bot.failureCount = 0; bot.actionQueue = []; bot.currentAction = null; bot.runId++; this.saveGame(); }
+  }
+
+  public updateManipulatorCode(code: string) {
+      this.state.manipulatorCode = code; this.state.manipulator.crashed = false; this.state.manipulator.runId++; this.saveGame();
+  }
+
+  public updateGlobalCode(code: string) {
+      this.state.globalCode = code; this.state.bots.forEach(b => b.runId++); this.state.manipulator.runId++; this.saveGame();
+  }
+
+  public toggleBotActive(id: string) {
+      const bot = this.state.bots.find(b => b.id === id);
+      if(bot) { 
+          bot.active = !bot.active; 
+          bot.actionQueue = []; 
+          if(bot.active) { bot.crashed = false; bot.runId++; bot.currentAction = null; }
+          this.saveGame();
+      }
+  }
+
+  public setBotLoop(id: string, loop: boolean) {
+      const bot = this.state.bots.find(b => b.id === id);
+      if(bot) { bot.loop = loop; this.saveGame(); }
+  }
+
+  public renameBot(id: string, name: string) {
+      const bot = this.state.bots.find(b => b.id === id);
+      if(bot) { bot.name = name; this.saveGame(); }
+  }
+
+  public triggerAutomation(id: string) {
+      if (this.state.flags.automationStarted) return;
+      const bot = this.state.bots.find(b => b.id === id);
+      if (bot) {
+          this.state.flags.automationStarted = true;
+          this.state.flags.firstBotFound = true;
+          
+          // Switch to template code based on experience
+          if (this.state.flags.experiencedMode) {
+              bot.code = AUTOMATION_READY_CODE_EXP;
+          } else {
+              bot.code = AUTOMATION_READY_CODE_RECRUIT;
+          }
+
+          bot.active = false; 
+          bot.loop = true; 
+          bot.runId++;
+          
+          this.saveGame();
+          window.dispatchEvent(new CustomEvent('bot-discovered', { detail: { id: bot.id } }));
+      }
+  }
+
+  public buyBot() { this.log('System', 'Offline.', 'error'); }
+  public resumeEntity(id: string) { /* Simplified reset logic if needed */ }
+  
+  public chooseTutorial(exp: boolean) {
+      if(this.state.bots[0]) {
+          this.state.bots[0].code = exp ? DEFAULT_BOT_CODE_EXP : DEFAULT_BOT_CODE_RECRUIT;
+      }
+      this.state.flags.experiencedMode = exp;
+      this.state.flags.showTutorialBasics = !exp;
+      this.saveGame();
+  }
+  public completeTutorial() { this.state.flags.tutorialComplete = true; this.saveGame(); }
+  public stepAction() { this.state.paused = false; this.state.pauseRequested = false; this.state.stepMode = 'PRIMING'; }
+
+  // --- HELPERS (Callbacks) ---
+
+  public setLogCallback(cb: any) { this.logCallback = cb; }
+  public setCreditsCallback(cb: any) { this.creditsCallback = cb; }
+  public setPausedChangeCallback(cb: any) { this.pausedChangeCallback = cb; }
+  public setModalCallback(cb: any) { this.modalCallback = cb; }
+  public setToastCallback(cb: any) { this.toastCallback = cb; }
+  public clearLogs() { this.state.logs = []; if(this.logCallback) this.logCallback([]); }
+
+  private log(source: string, message: string, type: 'info'|'error'|'user'|'system' = 'info') {
+      const entry: LogEntry = { id: Math.random().toString(36).substr(2, 9), source, message, type, timestamp: Date.now(), count: 1 };
+      const last = this.state.logs[this.state.logs.length - 1];
+      if (last && last.source === source && last.message === message && last.type === type) { last.count++; last.timestamp = Date.now(); } else { this.state.logs.push(entry); if (this.state.logs.length > 100) this.state.logs.shift(); }
+      if (this.logCallback) this.logCallback(this.state.logs);
+  }
+
+  public showToast(title: string, message: string, type: 'mission'|'error'|'info') {
+      if (this.toastCallback) this.toastCallback({ id: Math.random().toString(), title, message, type, timestamp: Date.now() });
+  }
+
+  public runBotWithOverrides(id: string, code: string) { this.triggerBotExecution(id, code); }
+
+  // --- CALIBRATION ---
+  private calibrateStack() {
+      if (GameEngine.isCalibrated) return;
+      try {
+          const testBody = `"use strict";\n\n\nthrow new Error("calibrate");`;
+          const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+          const func = new AsyncFunction(testBody);
+          func().catch((e: Error) => {
+              const stack = e.stack || '';
+              const lines = stack.split('\n');
+              for (const line of lines) {
+                  const match = line.match(/(?:<anonymous>|eval|Function):(\d+):/);
+                  if (match && match[1]) {
+                      GameEngine.stackOffset = parseInt(match[1], 10) - 4; 
+                      GameEngine.isCalibrated = true;
+                      return;
+                  }
+              }
+          });
+      } catch (e) { console.warn("Calibration failed", e); }
+  }
+
+  private getCallerLine(): number {
+      try { throw new Error(); } catch (e: any) {
+          const lines = (e.stack || '').split('\n');
+          for (const line of lines) {
+              const match = line.match(/(?:<anonymous>|eval|Function):(\d+):/);
+              if (match && match[1]) return parseInt(match[1], 10);
+          }
+      }
+      return -1;
+  }
+
+  private getRelativeLine(raw: number): number {
+      if (!GameEngine.isCalibrated) this.calibrateStack();
+      const globalLines = this.state.globalCode ? this.state.globalCode.split('\n').length : 0;
+      return (raw - GameEngine.stackOffset) - (2 + globalLines);
+  }
+
+  private emitLineChange(id: string, line: number) {
+      if (line >= 0) window.dispatchEvent(new CustomEvent('bot-line-change', { detail: { botId: id, line } }));
+  }
+}
