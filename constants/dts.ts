@@ -68,6 +68,9 @@ export const BOT_DTS = `
     canMove(dir: Direction): boolean;
     scanBuffer(): { x: number, y: number, count: number } | null;
     getGridPos(): { room: RoomType, col: number, row: number } | null;
+    
+    wait(ms: number): Promise<void>;
+    waitFor(condition: () => boolean): Promise<void>;
   }
   
   interface RoomsAPI {

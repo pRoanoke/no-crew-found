@@ -7,6 +7,7 @@
 - **Manipulator System**:
   - `sensor()` API functional.
   - `grab()` API functional with visual arm extension.
+  - **Mechanic Update**: Manipulator now checks for Buffer space before grabbing. If full, it aborts execution to prevent item loss.
   - Upgrade logic (Speed/Range) implemented.
 - **Bot System**:
   - Async/Await execution model (The "Bot API").
@@ -22,6 +23,10 @@
 - **Economy**:
   - Credits system linked to upgrades.
   - Fuel consumption logic.
+  - **Progression Mechanics**: 
+    - Ship speed (drift rate) now scales with Fuel level (1x at 0% -> 2.5x at 100%).
+    - Resource spawn rate decreases as speed increases (to balance resource influx).
+    - **Balance Update**: Smoothed drift speed curve (10% to 100% of max). Reduced high-speed spawn penalties so resources remain plentiful.
 - **Room System**:
   - Buffer (Input).
   - Engine (Fuel consumption).
@@ -52,6 +57,9 @@
   - **Refactor**: Decoupled `GameModals.tsx` into smaller components under `components/modals/*`.
   - **Performance**: Optimized Fog overlay rendering by caching offscreen canvas. Throttled rapid bot re-execution to reduce GC pressure.
   - **Logic Fix**: Bots now correctly power down (Active = False) after a "Run Once" execution completes, preventing them from unexpectedly starting if the Loop toggle is switched later.
+  - **Bot API**: Added `bot.wait(ms)` and `bot.waitFor(condition)` functions to allow for time-based pauses and dynamic waiting in scripts.
+  - **Visuals**: Implemented `shipPath.ts` to separate hull drawing logic and created a smoother, organic "FTL-style" ship outline.
+  - **Crash Fix**: Resolved React Error #310 by moving task logic hooks to the top level of `App.tsx`, preventing hook count mismatch during conditional rendering.
 
 ## 🚧 IN PROGRESS
 - **Storage Bay Logic**: 

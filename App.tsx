@@ -479,6 +479,9 @@ const App: React.FC = () => {
       currentTaskText = "Complete Boot Sequence";
   }
 
+  // Drift Calc for UI
+  const driftPercent = Math.round(10 + (fuel / MAX_FUEL_CAPACITY) * 90);
+
   return (
     <div className="flex h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans relative">
       
@@ -607,7 +610,7 @@ const App: React.FC = () => {
                                       />
                                    </div>
                                    <p className="text-[10px] text-slate-500 mt-1 select-none">
-                                     Drift Speed: {fuel > 0 ? '100%' : '10% (CRITICAL)'}
+                                     Drift Speed: {fuel > 0 ? `${driftPercent}%` : '10% (CRITICAL)'}
                                    </p>
                                 </div>
                              </div>

@@ -22,8 +22,19 @@ export class APIFactory {
             },
             grab: (arg: any) => {
                 return new Promise<boolean>((resolve) => {
-                    if (man.cooldown > 0) { resolve(false); return; }
+                    // Block if already holding or busy
+                    if (man.cooldown > 0 || man.holding) { resolve(false); return; }
                     
+                    // SAFETY CHECK: Buffer Full?
+                    const maxStack = BASE_BUFFER_STACK + (state.bufferStackLevel * BUFFER_STACK_INC);
+                    const hasSpace = state.bufferGrid.some(c => c.items.length < maxStack);
+                    
+                    if (!hasSpace) {
+                        cb.log('Manipulator', 'Buffer Full. Grab Aborted.', 'error');
+                        resolve(false);
+                        return;
+                    }
+
                     const raw = cb.getCallerLine();
                     if(raw !== -1) cb.emitLineChange('manipulator', cb.getRelativeLine(raw));
 
@@ -101,7 +112,16 @@ export class APIFactory {
             take: () => queueAction('TAKE'),
             drop: () => queueAction('DROP'),
             takeOne: (arg?: any) => queueAction('TAKE_ONE', arg),
-            dropOne: () => queueAction('DROP_ONE')
+            dropOne: () => queueAction('DROP_ONE'),
+            
+            // New Time Functions
+            wait: (ms: number) => queueAction('WAIT', ms),
+            waitFor: async (condition: () => boolean) => {
+                // Poll condition every 50ms of game time
+                while(!condition()) {
+                    await queueAction('WAIT', 50);
+                }
+            }
         };
     }
 

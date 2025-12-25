@@ -155,6 +155,12 @@ export class BotSystem {
                 bot.currentAction = null;
                 bot.currentVelocity = {x:0, y:0};
             }
+        } else if (action.type === 'WAIT') {
+            // Check for immediate completion (0 duration)
+            if ((action.payload || 0) <= 0) {
+                BotSystem.finishAction(state, bot, cb);
+            }
+            // Otherwise, processActionFrame handles the countdown
         } else {
             // Physical Actions have delay
             setTimeout(() => BotSystem.finishAction(state, bot, cb), 100);
@@ -179,6 +185,12 @@ export class BotSystem {
                     BotSystem.finishAction(null as any, bot, cb);
                 }
             }
+        } else if (action.type === 'WAIT') {
+             // Decrement duration by approx frame time (16ms)
+             action.payload -= 16.66;
+             if (action.payload <= 0) {
+                 BotSystem.finishAction(null as any, bot, cb);
+             }
         }
     }
 
@@ -240,6 +252,9 @@ export class BotSystem {
             }
         }
         else if (action.type === 'MOVE') {
+            action.resolve?.();
+        }
+        else if (action.type === 'WAIT') {
             action.resolve?.();
         }
 

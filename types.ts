@@ -56,11 +56,11 @@ export interface Manipulator extends GameEntity {
   runId?: number;
 }
 
-export type ActionType = 'MOVE' | 'TAKE' | 'DROP' | 'TAKE_ONE' | 'DROP_ONE';
+export type ActionType = 'MOVE' | 'TAKE' | 'DROP' | 'TAKE_ONE' | 'DROP_ONE' | 'WAIT';
 
 export interface BotAction {
   type: ActionType;
-  payload?: any; // e.g. direction for move, index for takeOne
+  payload?: any; // e.g. direction for move, index for takeOne, duration for wait
   lineNumber?: number; // Track which line of code generated this action
   resolve?: (value?: any) => void;
   reject?: (reason?: any) => void;

@@ -15,17 +15,34 @@ export class PhysicsSystem {
     
     static update(state: GameState, onSfx: (id: string, x: number, y: number) => void) {
         const hasFuel = state.fuel > 0;
-        const driftMod = hasFuel ? 1 : 0.1;
         
-        // Spawn particles logic (moved into update loop for simplicity or kept separate)
-        // ... updates existing particles ...
+        // Progressive Speed Logic
+        // Scales linearly from 10% capacity to 100% capacity based on fuel level.
+        // MAX_SPEED_MOD of 2.5 maintains the original "fast" feel at full fuel.
+        const MAX_SPEED_MOD = 2.5;
+        const fuelRatio = state.maxFuel > 0 ? state.fuel / state.maxFuel : 0;
+        
+        // At 0 fuel: 0.1 * 2.5 = 0.25 speed
+        // At 100 fuel: 1.0 * 2.5 = 2.5 speed
+        const driftMod = MAX_SPEED_MOD * (0.1 + (fuelRatio * 0.9));
+
+        // Spawn Rate Balancing
+        // Base rate: 20 ticks.
+        // Penalty: Increases with speed to prevent overwhelming the player, 
+        // but reduced from previous values to keep game active at high speeds.
+        const baseSpawnRate = 20;
+        const spawnPenalty = Math.floor(fuelRatio * 15); // Max +15 ticks at full speed (was +40)
+        
+        // If out of fuel, spawn very slowly (120 ticks) to not flood the paused screen
+        const spawnRate = hasFuel ? (baseSpawnRate + spawnPenalty) : 120;
+        
+        // Spawn particles logic
         for (let i = state.particles.length - 1; i >= 0; i--) { 
             const p = state.particles[i]; p.x += p.vx; p.y += p.vy; p.life -= 0.02; 
             if (p.life <= 0) state.particles.splice(i, 1); 
         }
 
         // Spawn Resources
-        const spawnRate = hasFuel ? 20 : 150;
         if (state.tick % spawnRate === 0) {
             if (Math.random() > 0.1) {
                 const rand = Math.random();
@@ -71,7 +88,7 @@ export class PhysicsSystem {
         }
 
         // Update Background
-        const speedMod = hasFuel ? 1 : 0.1;
+        const speedMod = driftMod * 0.5;
         state.backgroundStars.forEach(star => { 
             star.x -= star.speed * speedMod; 
             if (star.x < -1000) { star.x = 3000; star.y = Math.random() * 3000 - 1000; } 

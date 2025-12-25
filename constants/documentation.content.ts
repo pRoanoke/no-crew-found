@@ -199,7 +199,9 @@ const gridY = Math.floor(bot.y / TILE_SIZE);`
     { title: "take", signature: "take(): Promise<void>", desc: "Takes ALL items from current tile.", isAsync: true, example: `await bot.take();` },
     { title: "drop", signature: "drop(): Promise<void>", desc: "Drops ALL items to current tile.", isAsync: true, example: `await bot.drop();` },
     { title: "takeOne", signature: "takeOne(item?): Promise<void>", desc: "Takes a single item (or specific item stack) from tile.", isAsync: true, example: `await bot.takeOne();` },
-    { title: "dropOne", signature: "dropOne(): Promise<void>", desc: "Drops a single item.", isAsync: true, example: `await bot.dropOne();` }
+    { title: "dropOne", signature: "dropOne(): Promise<void>", desc: "Drops a single item.", isAsync: true, example: `await bot.dropOne();` },
+    { title: "wait", signature: "wait(ms: number): Promise<void>", desc: "Pauses bot execution for a specified duration in milliseconds.", isAsync: true, example: `await bot.wait(1000); // Wait 1 second` },
+    { title: "waitFor", signature: "waitFor(condition: () => boolean): Promise<void>", desc: "Pauses execution until the condition function returns true. Checks every 50ms.", isAsync: true, example: `await bot.waitFor(() => bot.carry < bot.capacity);` }
   ],
   SENSORS: [
     { title: "peekTile", signature: "peekTile(): Item[]", desc: "Returns array of items on current tile.", isAsync: false, example: `const items = bot.peekTile();` },
@@ -284,7 +286,7 @@ export const resolveDocsCategory = (keyword: string): string | null => {
     
     // Check main sections
     const sections: Record<string, string[]> = {
-        'ACTIONS': ['move', 'take', 'drop', 'takeOne', 'dropOne'],
+        'ACTIONS': ['move', 'take', 'drop', 'takeOne', 'dropOne', 'wait', 'waitFor'],
         'SENSORS': ['peekTile', 'check', 'canMove', 'inspect', 'scanBuffer', 'getGridPos'],
         'PROPERTIES': ['x', 'y', 'carry', 'capacity', 'id'],
         'MANIPULATOR': ['sensor', 'grab'],
