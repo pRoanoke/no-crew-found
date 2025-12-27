@@ -35,7 +35,9 @@ const App: React.FC = () => {
   useEffect(() => {
       const handleGlobalClick = (e: MouseEvent) => {
           const target = e.target as HTMLElement;
-          if (target.closest('button') || target.closest('a') || target.closest('[role="button"]')) {
+          if (!target.className.includes('no-sfx') &&
+              (target.closest('button') || target.closest('a') || target.closest('[role="button"]'))
+          ) {
               audioManager.playSfx('ui-click', 1.0);
           }
       };
@@ -147,6 +149,19 @@ const App: React.FC = () => {
                onContinue={handleContinue}
                onSettings={() => ui.setModalType('SETTINGS')}
                hasSave={engine.hasSave()}
+            />
+            <GameInterface
+              engine={engine}
+              state={state}
+              actions={actions}
+              onOpenModal={ui.setModalType}
+              onSelectStorage={(type, idx) => {
+                  setSelectedGridType(type);
+                  setSelectedStorageIndex(idx);
+                  ui.setModalType(type === 'engine' ? 'ENGINE_MANAGE' : 'BUFFER_MANAGE');
+              }}
+              onSelectBot={setSelectedBotId}
+              selectedBotId={selectedBotId}
             />
             {/* Display Modals (Settings, Difficulty, Boot) over the Menu */}
             {ui.modalType !== 'NONE' && (

@@ -6,16 +6,16 @@ import { CodeExecutor } from '../CodeExecutor';
 import { IEngineCallbacks } from './BotSystem';
 
 export class ManipulatorSystem {
-    
+
     static update(state: GameState, cb: IEngineCallbacks) {
         const man = state.manipulator;
-        
+
         // Physics / Animation
         if (man.cooldown > 0) {
             const speedMod = state.fuel > 0 ? 1.5 : 0.5;
             man.cooldown -= speedMod;
             if (man.cooldown <= 0) man.cooldown = 0;
-            
+
             const progress = 1 - (man.cooldown / man.maxCooldown);
             if (progress < 0.5) {
                 // Extending
@@ -23,7 +23,7 @@ export class ManipulatorSystem {
                 const t = progress * 2;
                 man.armPos.x = man.pos.x + (man.targetPos.x - man.pos.x) * t;
                 man.armPos.y = man.pos.y + (man.targetPos.y - man.pos.y) * t;
-                
+
                 // Grab Logic at extension peak
                 if (progress > 0.45 && progress < 0.55 && man.targetResourceId && !man.holding) {
                     const idx = state.resources.findIndex(r => r.id === man.targetResourceId);
@@ -53,7 +53,7 @@ export class ManipulatorSystem {
                     for (const cell of state.bufferGrid) {
                         if (cell.items.length < maxStack) {
                             cell.items.push(man.holding);
-                            
+
                             // Visual Event
                             if (man.holding.type === ResourceType.CARBONITE) {
                                 if (!state.flags.carboniteHarvested) {
@@ -62,9 +62,9 @@ export class ManipulatorSystem {
                                 }
                                 window.dispatchEvent(new CustomEvent('resource-mined', { detail: { type: 'CARBONITE', x: cell.x, y: cell.y } }));
                             }
-                            
+
                             state.resourcesMined++;
-                            window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id: 'manipulator-grab', x: man.pos.x, y: man.pos.y } }));
+                            window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id: 'manipulator-grab', x: man.pos.x, y: man.pos.y, maxDistance: 400 } }));
                             break;
                         }
                     }
@@ -74,8 +74,8 @@ export class ManipulatorSystem {
                 man.armPos.x = man.pos.x;
                 man.armPos.y = man.pos.y;
             }
-        } 
-        
+        }
+
         // Removed live target tracking block to allow predictive aiming in APIFactory to persist.
         // If we constantly update targetPos to the resource's *current* position, the arm lags behind.
 

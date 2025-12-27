@@ -74,18 +74,36 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
         y: (CANVAS_HEIGHT / 2) - initialBotY 
     });
 
-    // --- AUDIO LISTENERS (Spatial) ---
+   // --- AUDIO LISTENERS (Spatial) ---
     useEffect(() => {
+        const lastPlayMap = new Map<string, number>();
+
         const handleSfx = (e: any) => {
-            const { id, x, y } = e.detail;
-            const camCenterX = -panOffset.x + (CANVAS_WIDTH / 2); 
-            const camCenterY = -panOffset.y + (CANVAS_HEIGHT / 2);
-            const dx = x - camCenterX;
-            const dy = y - camCenterY;
-            const dist = Math.sqrt(dx*dx + dy*dy);
-            const maxDist = 1200; 
-            let vol = Math.max(0, 1 - (dist / maxDist));
-            vol = vol * Math.min(1.5, zoom); 
+            const { id, x, y, maxDistance = 1200, cooldown = 50 } = e.detail;
+
+            console.log(id);
+
+
+            const now = Date.now();
+            const lastPlay = lastPlayMap.get(id) || 0;
+            if (now - lastPlay < cooldown) return; // Skip if within cooldown
+            lastPlayMap.set(id, now);
+
+            // Spatio ensures x and y presented
+            let vol = 1;
+            if (x && y) {
+                // Calculate spatial volume
+                const camCenterX = -panOffset.x + CANVAS_WIDTH / 2;
+                const camCenterY = -panOffset.y + CANVAS_HEIGHT / 2;
+                const dx = x - camCenterX;
+                const dy = y - camCenterY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                const spatialCoefficient = 2;
+
+                vol = Math.max(0, 1 - (dist / maxDistance) * spatialCoefficient) * Math.min(1.5, zoom);
+            }
+
             audioManager.playSfx(id, vol);
         };
 
