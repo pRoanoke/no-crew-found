@@ -21,6 +21,8 @@ interface CodeEditorProps {
   onUpgradeManipulator: (type: 'RANGE' | 'SPEED') => void;
   onUpgradeBuffer: (type: 'STACK') => void;
   onToggleBotActive: (id: string) => void;
+  onToggleBotLoop: (id: string, loop: boolean) => void;
+  onTriggerBot: (id: string) => void;
   onRunSelectedBot: (id: string, code: string) => void;
   onOpenAcademy: () => void;
   credits: number;
@@ -28,6 +30,7 @@ interface CodeEditorProps {
   showTutorialBasics: boolean;
   firstBotFound: boolean;
   editorWidth: number;
+  onToggleBotRollback: (id: string) => void;
 }
 
 const CodeEditor: React.FC<CodeEditorProps> = ({
@@ -45,13 +48,16 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   onUpgradeManipulator,
   onUpgradeBuffer,
   onToggleBotActive,
+  onToggleBotLoop,
+  onTriggerBot,
   onRunSelectedBot,
   onOpenAcademy,
   credits,
   bufferStackLevel,
   showTutorialBasics,
   firstBotFound,
-  editorWidth
+  editorWidth,
+  onToggleBotRollback
 }) => {
   const [tempCode, setTempCode] = useState('');
   const [showDocs, setShowDocs] = useState(false);
@@ -366,9 +372,13 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   
   const botIsLooping = activeBot?.loop || false;
   const botIsActive = activeBot?.active || false; 
+  const botIsRollback = activeBot?.rollback || false;
   const botIsRunning = activeBot?.isRunning || false;
   const botHasActions = (activeBot?.actionQueue.length || 0) > 0 || !!activeBot?.currentAction;
   const botIsBusy = botIsRunning || botHasActions;
+  
+  // Prevent configuration changes while bot is operating
+  const isConfigDisabled = botIsActive || botIsBusy;
 
   if (hasErrors) {
       mainButtonText = "FIX ERRORS";
@@ -386,7 +396,11 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
       mainButtonText = "UPDATE LIB";
       mainButtonColor = "bg-purple-600 hover:bg-purple-500 text-white";
   } else if (activeBot) {
-      if (botIsActive && botIsLooping) {
+      if (activeBot.rollbackActive) {
+          mainButtonText = "ROLLING BACK...";
+          isButtonDisabled = true;
+          mainButtonColor = "bg-orange-800 text-orange-200 border border-orange-700 cursor-wait animate-pulse";
+      } else if (botIsActive && botIsLooping) {
           mainButtonText = "STOP LOOP";
           mainButtonColor = "bg-orange-600 hover:bg-orange-500 text-white";
       } else if (botIsActive && !botIsLooping && botIsBusy) {
@@ -413,13 +427,13 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
       }
       if (activeBot) {
           if (activeBot.loop && activeBot.active) {
-              window.dispatchEvent(new CustomEvent('set-bot-loop', { detail: { id: activeBot.id, loop: false } }));
+              onToggleBotLoop(activeBot.id, false);
           } else {
               handleSave();
               if (activeBot.loop) {
                    if (!activeBot.active) onToggleBotActive(activeBot.id);
               } else {
-                   window.dispatchEvent(new CustomEvent('trigger-bot-run', { detail: { id: activeBot.id } }));
+                   onTriggerBot(activeBot.id);
               }
           }
       }
@@ -427,7 +441,13 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
 
   const handleToggleLoop = () => {
       if (activeBot) {
-          window.dispatchEvent(new CustomEvent('set-bot-loop', { detail: { id: activeTab, loop: !activeBot.loop } }));
+          onToggleBotLoop(activeTab, !activeBot.loop);
+      }
+  }
+
+  const handleToggleRollback = () => {
+      if (activeBot) {
+          onToggleBotRollback(activeTab);
       }
   }
 
@@ -521,12 +541,37 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
 
              <div className="flex items-center gap-4 flex-1 justify-end">
                  {!isManipulator && !isGlobal && activeBot && (
-                     <div onClick={handleToggleLoop} className={`group relative flex items-center gap-3 px-3 py-1.5 rounded-lg border transition-all cursor-pointer select-none ${activeBot.loop ? 'bg-indigo-900/30 border-indigo-500/50' : 'bg-slate-900 border-slate-700 hover:border-slate-600'}`}>
-                         <div className="text-[0.625rem] font-bold text-slate-400 uppercase tracking-wider">Loop</div>
-                         <div className={`w-8 h-4 rounded-full relative transition-colors shadow-inner ${activeBot.loop ? 'bg-indigo-500' : 'bg-slate-700'}`}>
-                             <div className={`absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-transform duration-200 ${activeBot.loop ? 'translate-x-4' : 'translate-x-0'}`}></div>
-                         </div>
-                     </div>
+                     <>
+                        <div 
+                            onClick={() => !isConfigDisabled && handleToggleRollback()} 
+                            className={`group relative flex items-center gap-3 px-3 py-1.5 rounded-lg border transition-all select-none 
+                                ${isConfigDisabled 
+                                    ? 'opacity-50 cursor-not-allowed bg-slate-900 border-slate-800' 
+                                    : (botIsRollback ? 'bg-teal-900/30 border-teal-500/50 cursor-pointer' : 'bg-slate-900 border-slate-700 hover:border-slate-600 cursor-pointer')
+                                }`
+                            }
+                        >
+                            <div className="text-[0.625rem] font-bold text-slate-400 uppercase tracking-wider">Rollback</div>
+                            <div className={`w-8 h-4 rounded-full relative transition-colors shadow-inner ${botIsRollback ? 'bg-teal-500' : 'bg-slate-700'}`}>
+                                <div className={`absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-transform duration-200 ${botIsRollback ? 'translate-x-4' : 'translate-x-0'}`}></div>
+                            </div>
+                        </div>
+
+                        <div 
+                            onClick={() => !isConfigDisabled && handleToggleLoop()} 
+                            className={`group relative flex items-center gap-3 px-3 py-1.5 rounded-lg border transition-all select-none
+                                ${isConfigDisabled
+                                    ? 'opacity-50 cursor-not-allowed bg-slate-900 border-slate-800'
+                                    : (botIsLooping ? 'bg-indigo-900/30 border-indigo-500/50 cursor-pointer' : 'bg-slate-900 border-slate-700 hover:border-slate-600 cursor-pointer')
+                                }`
+                            }
+                        >
+                            <div className="text-[0.625rem] font-bold text-slate-400 uppercase tracking-wider">Loop</div>
+                            <div className={`w-8 h-4 rounded-full relative transition-colors shadow-inner ${botIsLooping ? 'bg-indigo-500' : 'bg-slate-700'}`}>
+                                <div className={`absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-transform duration-200 ${botIsLooping ? 'translate-x-4' : 'translate-x-0'}`}></div>
+                            </div>
+                        </div>
+                     </>
                  )}
                  {hasUnsavedChanges && !isManipulator && !isGlobal && (
                      <button onClick={handleSave} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded border border-slate-700 transition-colors whitespace-nowrap">SAVE</button>

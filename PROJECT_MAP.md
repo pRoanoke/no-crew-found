@@ -31,7 +31,7 @@ The application is a hybrid React/Canvas application wrapped in Electron.
   - `index.tsx`: Canvas Entry Point.
   - `render/`: Sub-renderers for Ship, Units, Objects, VFX.
   - `overlays/`: In-Canvas UI (Terminal, Manual Controls).
-- `CodeEditor.tsx`: Monaco Editor wrapper with Linter/Intellisense.
+- `CodeEditor.tsx`: Monaco Editor wrapper with Linter/Intellisense. Now supports **Rollback** toggle.
 - `GameModals.tsx`: Router for modal overlays.
 - `modals/`:
   - `DifficultySelectModal.tsx`: New Game choices.

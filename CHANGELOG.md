@@ -2,8 +2,16 @@
 # CHANGELOG / IMPLEMENTATION STATUS
 
 ## ✅ DONE (Functional)
+- **Rollback System**:
+  - Implemented `Bot.rollback` flag and UI toggle in Code Editor.
+  - **Move Tracking**: System now records every successful `move` action during a run into `Bot.moveHistory`.
+  - **Crash Reversal**: If a bot crashes and Rollback is enabled, it automatically executes the inverse of its move history (e.g., UP becomes DOWN) to return to the start point.
+  - **Safety**: Rollback execution blocks new commands until complete.
+  - **Safety**: Locked the "Loop" and "Rollback" switches while bots are running or performing actions to prevent ambiguous state changes.
+  - **Fix**: Replaced custom event logic for "Loop" and "Run" triggers with direct component callbacks. Fixed issue where "Stop Loop" and "Run Once" buttons were unresponsive.
+  - **Fix**: Resolved issue where stopping a loop on an idle bot left the controls disabled (stuck in 'Active' state). System now auto-powers down idle bots when loop is disabled.
 - **Core Game Loop**: `GameEngine.ts` successfully updates physics, spawns resources, and manages ticks.
-- **Save/Load System**: Full serialization of `GameState` to `localStorage` (Key: `void_scripter_save_v14`).
+- **Save/Load System**: Full serialization of `GameState` to `localStorage` (Key: `void_scripter_save_v15`).
 - **Manipulator System**:
   - `sensor()` API functional.
   - `grab()` API functional with visual arm extension.

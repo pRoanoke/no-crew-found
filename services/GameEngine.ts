@@ -260,7 +260,21 @@ export class GameEngine {
 
   public setBotLoop(id: string, loop: boolean) {
       const bot = this.state.bots.find(b => b.id === id);
-      if(bot) { bot.loop = loop; this.saveGame(); }
+      if(bot) { 
+          bot.loop = loop;
+          // IMPORTANT: If turning loop OFF, and bot is NOT currently processing code/actions,
+          // instantly turn off 'active' state to unlock the UI. 
+          // Otherwise, it stays 'active' (waiting) indefinitely until manually toggled.
+          if (!loop && !bot.isRunning && bot.actionQueue.length === 0 && !bot.currentAction) {
+              bot.active = false;
+          }
+          this.saveGame(); 
+      }
+  }
+
+  public setBotRollback(id: string, enabled: boolean) {
+      const bot = this.state.bots.find(b => b.id === id);
+      if(bot) { bot.rollback = enabled; this.saveGame(); }
   }
 
   public renameBot(id: string, name: string) {

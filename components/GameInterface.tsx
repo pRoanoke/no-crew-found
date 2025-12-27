@@ -248,11 +248,14 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                         onUpgradeManipulator={(t) => { engine.upgradeManipulator(t); actions.setManipulator({...engine.state.manipulator}); actions.setCredits(engine.state.credits); }}
                         onUpgradeBuffer={(t) => { engine.upgradeBuffer(t); actions.setBufferStackLevel(engine.state.bufferStackLevel); actions.setCredits(engine.state.credits); }}
                         onToggleBotActive={(id) => { engine.toggleBotActive(id); actions.setBots([...engine.state.bots]); }}
+                        onToggleBotLoop={(id, loop) => { engine.setBotLoop(id, loop); actions.setBots([...engine.state.bots]); }}
+                        onTriggerBot={(id) => { engine.triggerBotExecution(id); actions.setBots([...engine.state.bots]); }}
                         onRunSelectedBot={(id, c) => engine.runBotWithOverrides(id, c)}
                         onOpenAcademy={() => window.dispatchEvent(new CustomEvent('open-docs', { detail: { category: state.flags.showTutorialBasics ? 'ACADEMY' : undefined } }))}
                         showTutorialBasics={state.flags.showTutorialBasics}
                         firstBotFound={state.flags.firstBotFound}
                         editorWidth={editorWidth}
+                        onToggleBotRollback={(id) => { engine.setBotRollback(id, !engine.state.bots.find(b => b.id === id)?.rollback); actions.setBots([...engine.state.bots]); }}
                     />
                 </div>
                 

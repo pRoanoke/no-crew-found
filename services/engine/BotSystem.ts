@@ -42,11 +42,41 @@ export class BotSystem {
         return null;
     }
 
+    private static reverseDir(dir: string): string {
+        switch(dir) {
+            case 'up': return 'down';
+            case 'down': return 'up';
+            case 'left': return 'right';
+            case 'right': return 'left';
+            default: return dir;
+        }
+    }
+
+    private static initiateRollback(bot: Bot, cb: IEngineCallbacks) {
+        bot.rollbackActive = true;
+        cb.log(bot.name, "CRASH DETECTED. INITIATING ROLLBACK...", "system");
+        
+        const history = [...bot.moveHistory];
+        bot.moveHistory = []; // Prevent infinite loops or double recording
+
+        // Add actions to queue in reverse order
+        for (let i = history.length - 1; i >= 0; i--) {
+            const rev = BotSystem.reverseDir(history[i]);
+            bot.actionQueue.push({ type: 'MOVE', payload: rev });
+        }
+    }
+
     static update(state: GameState, callbacks: IEngineCallbacks) {
         const now = Date.now();
 
         state.bots.forEach(bot => {
-            if (bot.crashed) return;
+            if (bot.crashed && !bot.rollbackActive) return;
+
+            // Check rollback completion
+            if (bot.rollbackActive && !bot.currentAction && bot.actionQueue.length === 0) {
+                bot.rollbackActive = false;
+                callbacks.log(bot.name, "Rollback Complete. Systems Standby.", "system");
+            }
 
             // 1. Handle Animation
             if (bot.currentAction) {
@@ -65,7 +95,7 @@ export class BotSystem {
             }
 
             // 3. Execute Script
-            if (bot.active && !bot.isRunning && !state.pauseRequested) {
+            if (bot.active && !bot.isRunning && !state.pauseRequested && !bot.rollbackActive) {
                 // Throttle execution (min 100ms between runs to prevent hot-loop GC pressure)
                 if (now - bot.lastExecutionTime < 100) return;
 
@@ -74,6 +104,7 @@ export class BotSystem {
                     bot.isRunning = true;
                     bot.currentLine = undefined;
                     bot.lastExecutionTime = now;
+                    bot.moveHistory = []; // Reset history at start of execution
 
                     const botAPI = APIFactory.createBotAPI(bot, state, callbacks);
                     const roomsAPI = APIFactory.createRoomsAPI(state);
@@ -104,6 +135,11 @@ export class BotSystem {
                             }
 
                             if (bot.logs.length > 50) bot.logs.shift();
+
+                            // ROLLBACK TRIGGER
+                            if (bot.rollback && bot.moveHistory.length > 0) {
+                                BotSystem.initiateRollback(bot, callbacks);
+                            }
                         },
                         (log) => { 
                             // Log to Bot Terminal
@@ -252,6 +288,10 @@ export class BotSystem {
             }
         }
         else if (action.type === 'MOVE') {
+            // Track successful move for rollback
+            if (!bot.rollbackActive) {
+                bot.moveHistory.push(action.payload);
+            }
             action.resolve?.();
         }
         else if (action.type === 'WAIT') {

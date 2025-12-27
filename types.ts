@@ -90,6 +90,11 @@ export interface Bot extends GameEntity {
   active: boolean; // "Power On" - allows executing queued actions
   loop: boolean; // If true, auto-generates code when queue is empty.
   triggerOnce: boolean; // If true, runs code generation ONCE then resets to false.
+  
+  // ROLLBACK SYSTEM
+  rollback: boolean; // Settings: If true, reverses moves on crash
+  rollbackActive: boolean; // State: Is currently performing rollback
+  moveHistory: string[]; // Stack of successful moves in current run
 
   // Async Execution Tracking
   runId: number; // Increments on code change/restart to invalidate old Promises

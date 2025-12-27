@@ -63,7 +63,8 @@ export class GameStateManager {
         const botY = BUFFER_START_Y + (CELL_SIZE / 2);
         
         const initialBot: Bot = { 
-            id: `bot-alpha`, name: `Unit-Alpha`, color: '#a855f7', pos: { x: botX, y: botY }, targetPos: null, currentVelocity: { x: 0, y: 0 }, actionQueue: [], currentAction: null, holding: [], speed: 1.5, efficiency: 1, active: false, loop: false, triggerOnce: false, code: DEFAULT_BOT_CODE_RECRUIT, logs: [], lastExecutionTime: 0, crashed: false, carryLevel: 0, failureCount: 0, runId: 0, isRunning: false 
+            id: `bot-alpha`, name: `Unit-Alpha`, color: '#a855f7', pos: { x: botX, y: botY }, targetPos: null, currentVelocity: { x: 0, y: 0 }, actionQueue: [], currentAction: null, holding: [], speed: 1.5, efficiency: 1, active: false, loop: false, triggerOnce: false, code: DEFAULT_BOT_CODE_RECRUIT, logs: [], lastExecutionTime: 0, crashed: false, carryLevel: 0, failureCount: 0, runId: 0, isRunning: false,
+            rollback: false, rollbackActive: false, moveHistory: []
         };
 
         // LOAD SETTINGS (Try separate file first, then legacy save)
@@ -111,7 +112,7 @@ export class GameStateManager {
                 manipulatorLevels: { range: state.manipulator.rangeLevel, speed: state.manipulator.speedLevel }, 
                 grids: { buffer: state.bufferGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), engine: state.engineGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), hallway: state.hallwayGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), storage: state.storageGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), quarters: state.quartersGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), lab: state.labGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), mining: state.miningGrid.map(c => ({ items: c.items, unlocked: c.unlocked })) }, 
                 resources: state.resources, 
-                bots: state.bots.map(b => ({ id: b.id, name: b.name, color: b.color, pos: b.pos, holding: b.holding, active: b.active, loop: b.loop, code: b.code, carryLevel: b.carryLevel })),
+                bots: state.bots.map(b => ({ id: b.id, name: b.name, color: b.color, pos: b.pos, holding: b.holding, active: b.active, loop: b.loop, code: b.code, carryLevel: b.carryLevel, rollback: b.rollback })),
                 // settings: state.settings // REMOVED from main save to separate concern
             };
             localStorage.setItem(SAVE_KEY, btoa(JSON.stringify(data)));
@@ -144,7 +145,7 @@ export class GameStateManager {
             }
             if (data.resources) state.resources = data.resources;
             if (data.bots) { 
-                state.bots = data.bots.map((b: any) => ({ id: b.id, name: b.name, color: b.color, pos: b.pos || { x: BUFFER_START_X + (CELL_SIZE * 0.5), y: BUFFER_START_Y + (CELL_SIZE * 0.5) }, targetPos: null, currentVelocity: { x: 0, y: 0 }, actionQueue: [], currentAction: null, holding: b.holding || [], speed: 1.5, efficiency: 1, active: b.active, loop: b.loop || false, triggerOnce: false, code: b.code, logs: [], lastExecutionTime: 0, crashed: false, carryLevel: b.carryLevel || 0, failureCount: 0, runId: 0, isRunning: false })); 
+                state.bots = data.bots.map((b: any) => ({ id: b.id, name: b.name, color: b.color, pos: b.pos || { x: BUFFER_START_X + (CELL_SIZE * 0.5), y: BUFFER_START_Y + (CELL_SIZE * 0.5) }, targetPos: null, currentVelocity: { x: 0, y: 0 }, actionQueue: [], currentAction: null, holding: b.holding || [], speed: 1.5, efficiency: 1, active: b.active, loop: b.loop || false, triggerOnce: false, code: b.code, logs: [], lastExecutionTime: 0, crashed: false, carryLevel: b.carryLevel || 0, failureCount: 0, runId: 0, isRunning: false, rollback: b.rollback || false, rollbackActive: false, moveHistory: [] })); 
             }
             return true;
         } catch (e) { console.error('Load Failed', e); return false; }
