@@ -184,6 +184,7 @@ export interface GameState {
   settings?: {
       musicVolume: number;
       sfxVolume: number;
+      interfaceSize: number;
   };
 
   // Progression

@@ -3,11 +3,11 @@ import React, { useState, useEffect } from 'react';
 
 interface SettingsModalProps {
     onClose: () => void;
-    volumeSettings?: { music: number; sfx: number };
-    onVolumeChange?: (type: 'music'|'sfx', val: number) => void;
+    settings?: { music: number; sfx: number; interfaceSize: number };
+    onSettingChange?: (type: 'music'|'sfx'|'interfaceSize', val: number) => void;
 }
 
-const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, volumeSettings, onVolumeChange }) => {
+const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, settings, onSettingChange }) => {
     const [isFullscreen, setIsFullscreen] = useState(false);
 
     useEffect(() => {
@@ -34,8 +34,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, volumeSettings, 
                          <input 
                             type="range" 
                             min="0" max="1" step="0.1" 
-                            value={volumeSettings?.music || 0} 
-                            onChange={(e) => onVolumeChange?.('music', parseFloat(e.target.value))}
+                            value={settings?.music ?? 0.5} 
+                            onChange={(e) => onSettingChange?.('music', parseFloat(e.target.value))}
                             className="w-full accent-emerald-500"
                          />
                      </div>
@@ -44,10 +44,25 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, volumeSettings, 
                          <input 
                             type="range" 
                             min="0" max="1" step="0.1" 
-                            value={volumeSettings?.sfx || 0} 
-                            onChange={(e) => onVolumeChange?.('sfx', parseFloat(e.target.value))}
+                            value={settings?.sfx ?? 0.5} 
+                            onChange={(e) => onSettingChange?.('sfx', parseFloat(e.target.value))}
                             className="w-full accent-blue-500"
                          />
+                     </div>
+                     
+                     <div className="border-t border-slate-800 pt-4">
+                         <div className="flex justify-between items-center mb-2">
+                             <label className="text-xs text-slate-400 uppercase font-bold">Interface Size</label>
+                             <span className="text-xs text-slate-500">{Math.round((settings?.interfaceSize ?? 1.0) * 100)}%</span>
+                         </div>
+                         <input 
+                            type="range" 
+                            min="0.75" max="1.5" step="0.05" 
+                            value={settings?.interfaceSize ?? 1.0} 
+                            onChange={(e) => onSettingChange?.('interfaceSize', parseFloat(e.target.value))}
+                            className="w-full accent-purple-500"
+                         />
+                         <p className="text-[10px] text-slate-600 mt-1">Adjusts UI font size (0.75x to 1.5x)</p>
                      </div>
 
                      <div className="flex justify-between items-center pt-2">

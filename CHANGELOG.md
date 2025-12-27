@@ -8,6 +8,7 @@
   - `sensor()` API functional.
   - `grab()` API functional with visual arm extension.
   - **Mechanic Update**: Manipulator now checks for Buffer space before grabbing. If full, it aborts execution to prevent item loss.
+  - **Mechanic Update**: Improved manipulator aiming. It now predicts resource velocity during the extension phase to prevent visual "lag" where the arm misses the drifting resource.
   - Upgrade logic (Speed/Range) implemented.
 - **Bot System**:
   - Async/Await execution model (The "Bot API").
@@ -36,7 +37,15 @@
 - **Audio**: 
   - Spatial SFX triggering based on Canvas pan/zoom.
   - **UI Sound Effects**: Global click listener and Toast alert sounds implemented.
+  - **Control**: Added `sfx-stop` event to allow programmatic stopping of looping sound effects.
+- **Settings**:
+  - Added "Interface Size" slider to Settings Menu (0.75x to 1.5x scaling).
 - **Fixes**:
+  - **State Sync**: Fixed critical race condition where starting a "New Game" immediately after playing a previous session would display stale bot tabs in the Editor. Force-synced flags in `App.tsx`.
+  - **Auto-Select**: 
+    - **Reverted/Improved**: Implemented global auto-select. If a bot exists and nothing is selected, it is selected immediately. This ensures the Bot Terminal and "Connecting..." animation always appear at the start of a New Game.
+    - **Terminal Logic**: Fixed bug where the "Connecting..." initialization sequence was hidden because the Editor was already unlocked. Added explicit check for `!introSequenceComplete`.
+  - **Shadow Start**: Fixed an issue where the game loop and HUD would start initializing in the background ("shadowly") while the Boot Sequence modal was still active. The game state now remains in `MENU` until the user clicks "Proceed" in the terminal.
   - **Error Handling**: Fixed "Unknown Runtime Error" by correctly processing string exceptions from Promises.
   - **Helpful Hints**: Added actionable hints (e.g., "Check bot.carry < bot.capacity") when bots crash due to logic errors.
   - **Generator Interaction**: Correctly triggers the `GENERATOR_DIAGNOSTIC` modal via Manual Bot Control ("INTERACT" button) near the Generator.

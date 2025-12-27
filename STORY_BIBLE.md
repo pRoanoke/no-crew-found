@@ -1,62 +1,91 @@
 
-# STORY_BIBLE: NO CREW FOUND
+# STORY BIBLE & GDD: NO CREW FOUND
 
-## 1. The Setting
-**Vessel**: *Automation Vessel 01* (Modular Logistics Class).
-**Status**: Drifting. Crew missing. Systems 90% offline. Fuel Critical.
-**Tone**: Lonely, Industrial, Cold, Programmable. The player is the ship's AI attempting to survive by automating repair drones.
+## 1. High Concept
+**Premise**: You are the ship's AI. The crew is gone. The fuel is critical. You must program a lone industrial manipulator and a salvage droid ("Unit-Alpha") to harvest space debris and keep the engines running long enough to unlock the ship's sealed sectors.
+**Genre**: Cozy Sci-Fi / Idle / Zachtronics-lite.
+**Core Loop**: Harvest Debris -> Refuel Engine -> Unlock Systems -> Optimize Code.
 
-## 2. Resource Tiers
-Defined in `types.ts` (`ResourceType`) and `constants.ts`.
+## 2. The Vessel: Automation Ship 01
+The ship is a modular logistics vessel consisting of a central hallway spine and 2x2 or 4x4 grid rooms.
 
-| Resource | Color | Value | Fuel Potency | Purpose |
+| Room | Size | Status | Purpose |
+|:---|:---|:---|:---|
+| **Buffer** | 2x2 | **Active** | Entry point. Manipulator drops items here. |
+| **Hallway** | 8x2 | **Active** | Connects Buffer to Engine. |
+| **Engine** | 2x2 | **Active** | Contains the **Generator**. Incinerates items for Power. |
+| **Storage** | 4x4 | *Locked* | High-capacity item storage (Top Right). |
+| **Quarters** | 4x4 | *Locked* | Crew area (Top Left). |
+| **Lab** | 4x4 | *Locked* | Research area (Bottom Right). |
+| **Mining** | 4x4 | *Locked* | Processing area (Bottom Left). |
+
+## 3. Resource & Economy
+Items drift past the ship. The ship's speed (spawn rate of debris) depends on Fuel Level.
+**Drift Mechanic**: 0% Fuel = 10% Speed (Slow spawns). 100% Fuel = 250% Speed (Fast spawns).
+
+| Resource | Color | Value | Fuel | Purpose |
 |:---|:---|:---|:---|:---|
-| **TRASH** | Slate | 1 | 30 | Basic survival fuel. |
-| **CARBONITE** | Black | 3 | 250 | **Primary Fuel**. The lifeblood of the ship. |
-| **ICE** | Blue | 20 | 0 (Drains) | Hazard. Melts in engine, reduces efficiency. |
-| **IRON** | Grey | 10 | 15 | Basic construction material. |
+| **CARBONITE** | Black | 3 | **100** | **Primary Fuel**. The objective. |
+| **TRASH** | Slate | 1 | 30 | Emergency fuel. Better than nothing. |
+| **ICE** | Blue | 20 | 0 | **Hazard**. Melts in engine (wasted space). |
+| **IRON** | Grey | 10 | 15 | Low-grade fuel. Construction material. |
 | **COPPER** | Orange | 15 | 5 | Conductive material. |
-| **GOLD** | Yellow | 50 | 0 | High value trade good (Credits). |
+| **GOLD** | Yellow | 50 | 0 | High value. Do not burn. |
 
-## 3. Progression Milestones
+## 4. Progression Phases (The Quest Line)
 
-### Phase 1: Diagnostics (System Wakeup)
-- **State**: Critical power failure. Fog of War active. Editor Locked.
-- **Trigger**: Boot sequence complete (`SYSTEM_BOOT`).
-- **Goal**: Inspect the **Red Flashing Light** in the **Engine Room** (Generator Status).
-- **Narrative**: The AI needs to verify power generation connectivity before enabling high-level subsystems.
-- **Unlock**: Unlocks the **Code Editor** and **Manipulator** control.
+### Phase 0: System Boot
+- **Context**: Game Start.
+- **Action**: Player watches the boot sequence terminal.
+- **Outcome**: "Crew Not Found". Systems initialize in "Safe Mode".
 
-### Phase 2: Reboot (The Manipulator)
-- **State**: Generator confirmed active. Manipulator code corrupted (`BROKEN_MANIPULATOR_CODE`).
-- **Goal**: Player fixes syntax errors (Recruit) or writes initial script (Experienced).
-- **Unlock**: Manipulator starts harvesting resources into the **Buffer**.
+### Phase 1: Diagnostics (The Red Light)
+- **State**: Fog of War active. Code Editor Locked.
+- **Task**: "Inspect Red Flashing Light (Engine Room)".
+- **Action**: Player must visually locate the Engine Room (far left) and click the flashing generator tile.
+- **Narrative**: Connectivity confirmed. Main bus power low.
+- **Unlock**: **Manipulator Tab** (Code Editor).
 
-### Phase 3: Logistics (The First Bot)
-- **Trigger**: First resource harvested.
-- **Event**: `DISCOVERY` modal.
-- **Entity**: "Unit-Alpha" (Purple Bot) found in debris.
-- **Goal**: Write code to move Carbonite from **Buffer** -> **Engine**.
-- **Constraint**: Engine burns fuel every tick. If it hits 0, ship drift slows (spawning reduces).
+### Phase 2: The Arm (Recovery)
+- **State**: Manipulator code is corrupted (`BROKEN_MANIPULATOR_CODE`).
+- **Task**: "Fix manipulator code to find and grab carbonite".
+- **Action**: Player edits the code to target `'CARBONITE'` instead of `'ICE'`.
+- **Unlock**: Manipulator begins filling the **Buffer** with items.
 
-### Phase 4: Expansion (The Hallway)
+### Phase 3: Manual Override (The First Delivery)
+- **Trigger**: First `CARBONITE` lands in the Buffer.
+- **Event**: `DISCOVERY` Modal. "Unit-Alpha" found in debris.
+- **Task**: "Deliver Carbonite to Engine".
+- **Constraint**: Bot automation is offline.
+- **Action**: Player uses **Manual Controls** (D-Pad or Buttons) to:
+  1. Move Unit-Alpha to Buffer.
+  2. `INTERACT` (Pick up Carbonite).
+  3. Move to Engine.
+  4. `DROP` (Incinerate for Fuel).
+- **Unlock**: Fuel gauge rises. Ship drift speed increases.
+
+### Phase 4: Automation (The Loop)
+- **Trigger**: First successful fuel delivery.
+- **Event**: The Bot Terminal attempts to connect but gets "Radio Interference".
+- **Action**: The "Corruption" sequence plays in the terminal. The AI forces an overwrite.
+- **Unlock**: **Bot Code Editor** becomes available.
+- **Goal**: Write a script to automate the `Buffer -> Engine` loop.
+
+### Phase 5: Stabilization (The Demo End)
 - **Trigger**: Fuel reaches 50% capacity (1000/2000).
-- **Event**: `CORRIDOR_REACHED`.
-- **Unlock**: 
-  - Hallway Grid (4x2) unlocks.
-  - Engine Room Grid (2x2) unlocks.
-  - Bots can now traverse to the Engine explicitly.
+- **Event**: `STORAGE_UNLOCKED` / `STORY_MODAL`.
+- **Outcome**: 
+  - Bulkhead doors to Storage/Quarters/Lab/Mining open.
+  - "Demo Complete" message shown.
 
-### Phase 5: Storage (The Vault)
-- **Trigger**: Fuel sustained > 50% for X ticks.
-- **Event**: `STORAGE_UNLOCKED`.
-- **Unlock**: Storage Bay (4x4) opens.
-- **Current End State**: "Demo Complete" message.
+## 5. Technical Rules for Players
+1. **Async/Await**: Physical actions (`move`, `grab`, `take`, `drop`) take time. Players *must* use `await` (e.g., `await bot.move('up')`).
+2. **Crash Safety**: If code errors, the bot/arm crashes. Player must fix syntax and click "Reboot".
+3. **Persistance**: Game saves to LocalStorage on every major event or every 30 seconds.
+4. **Fog of War**: Areas are only visible if illuminated by the Ship's Hull, Active Bots, or Powered Generators.
 
-## 4. Gameplay Loop
-1. **Harvest**: Manipulator grabs floating debris.
-2. **Sort**: Bots identify debris in Buffer.
-3. **Refuel**: Bots carry Carbonite to Engine to keep system alive.
-4. **Earn**: Bots (future) or Player sells high-value ores for Credits.
-5. **Upgrade**: Credits spent on Bot Speed, Carry Cap, Buffer Size.
-6. **Optimize**: Rewrite code to be more efficient as distances increase.
+## 6. Future Roadmap (Post-Demo)
+- **Crafting**: Use Mining Bay to process Iron/Gold.
+- **Market**: Sell Gold to buy more Bots.
+- **Hazards**: Asteroids that damage the hull if not grabbed/deflected.
+- **Logic**: Global variables to coordinate multiple bots.

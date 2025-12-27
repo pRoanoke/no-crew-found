@@ -1,0 +1,250 @@
+
+import React, { useState, useEffect } from 'react';
+import { GameEngine } from '../services/GameEngine';
+import { ModalType, GameState, LogEntry, Bot, Manipulator } from '../types';
+import { audioManager } from '../services/AudioManager';
+import { CANVAS_WIDTH, CANVAS_HEIGHT, BUFFER_START_X, BUFFER_START_Y, CELL_SIZE } from '../constants';
+
+import GameCanvas from './GameCanvas';
+import CodeEditor from './CodeEditor';
+import Console from './Console';
+import HUD from './HUD';
+
+// Define the subset of state provided by useGameEngine
+interface UIState {
+    credits: number;
+    fuel: number;
+    logs: LogEntry[];
+    bots: Bot[];
+    manipulator: Manipulator;
+    manipulatorCode: string;
+    globalCode: string;
+    bufferStackLevel: number;
+    flags: GameState['flags'];
+    paused: boolean;
+    pauseRequested: boolean;
+}
+
+interface GameInterfaceProps {
+    engine: GameEngine;
+    state: UIState;
+    actions: any; // State setters
+    onOpenModal: (type: ModalType) => void;
+    onSelectStorage: (type: any, index: number) => void;
+    onSelectBot: (id: string | null) => void;
+    selectedBotId: string | null;
+}
+
+const GameInterface: React.FC<GameInterfaceProps> = ({ 
+    engine, 
+    state, 
+    actions, 
+    onOpenModal, 
+    onSelectStorage,
+    onSelectBot,
+    selectedBotId
+}) => {
+    // --- LAYOUT STATE ---
+    const [editorWidth, setEditorWidth] = useState(600); 
+    const [isResizing, setIsResizing] = useState(false);
+    const [activeTab, setActiveTab] = useState<string>('manipulator');
+    const [showSensor, setShowSensor] = useState(false);
+
+    // --- SYNC SELECTION & TABS ---
+    // If parent selects a bot (e.g. via discovery event), switch tab to it
+    useEffect(() => {
+        if (selectedBotId && selectedBotId !== activeTab) {
+            setActiveTab(selectedBotId);
+        }
+    }, [selectedBotId]);
+
+    // Safety: If no bots found yet, force manipulator tab to avoid headless editor state
+    useEffect(() => {
+        if (!state.flags.firstBotFound && activeTab !== 'manipulator' && activeTab !== 'global') {
+            setActiveTab('manipulator');
+        }
+    }, [state.flags.firstBotFound, activeTab]);
+
+    // --- CAMERA STATE ---
+    const initialBotX = BUFFER_START_X + (CELL_SIZE / 2);
+    const initialBotY = BUFFER_START_Y + (CELL_SIZE / 2);
+    const [zoom, setZoom] = useState(1.5);
+    const [panOffset, setPanOffset] = useState({ 
+        x: (CANVAS_WIDTH / 2) - initialBotX, 
+        y: (CANVAS_HEIGHT / 2) - initialBotY 
+    });
+
+    // --- AUDIO LISTENERS (Spatial) ---
+    useEffect(() => {
+        const handleSfx = (e: any) => {
+            const { id, x, y } = e.detail;
+            const camCenterX = -panOffset.x + (CANVAS_WIDTH / 2); 
+            const camCenterY = -panOffset.y + (CANVAS_HEIGHT / 2);
+            const dx = x - camCenterX;
+            const dy = y - camCenterY;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            const maxDist = 1200; 
+            let vol = Math.max(0, 1 - (dist / maxDist));
+            vol = vol * Math.min(1.5, zoom); 
+            audioManager.playSfx(id, vol);
+        };
+
+        const handleSfxStop = (e: any) => {
+            const { id } = e.detail;
+            audioManager.stopSfx(id);
+        };
+
+        window.addEventListener('sfx-trigger', handleSfx);
+        window.addEventListener('sfx-stop', handleSfxStop);
+        return () => {
+            window.removeEventListener('sfx-trigger', handleSfx);
+            window.removeEventListener('sfx-stop', handleSfxStop);
+        };
+    }, [panOffset, zoom]);
+
+    // --- RESIZE LOGIC ---
+    const startResizing = () => {
+        setIsResizing(true);
+        document.body.style.userSelect = 'none'; 
+        document.body.style.cursor = 'col-resize';
+    };
+    const stopResizing = () => {
+        setIsResizing(false);
+        document.body.style.userSelect = ''; 
+        document.body.style.cursor = '';
+    };
+    const resize = (e: MouseEvent) => {
+        if (isResizing) {
+            const newWidth = window.innerWidth - e.clientX;
+            const minW = 400; 
+            const maxW = window.innerWidth * 0.8; 
+            if (newWidth > minW && newWidth < maxW) setEditorWidth(newWidth);
+        }
+    };
+    useEffect(() => {
+        window.addEventListener('mousemove', resize);
+        window.addEventListener('mouseup', stopResizing);
+        return () => {
+            window.removeEventListener('mousemove', resize);
+            window.removeEventListener('mouseup', stopResizing);
+        };
+    }, [isResizing]);
+
+    // --- TASK LOGIC ---
+    let currentTaskText = "Scanning...";
+    let isTaskComplete = false;
+    // (Logic moved from App.tsx)
+    if (state.flags.tutorialComplete && !state.flags.generatorInspected) {
+        currentTaskText = "Inspect Red Flashing Light (Engine Room)";
+    } else if (state.flags.generatorInspected && !state.flags.carboniteHarvested) {
+        currentTaskText = "Fix manipulator code to find and grab carbonite from the space junk flying around";
+    } else if (state.flags.carboniteHarvested && !state.flags.automationStarted) {
+        isTaskComplete = state.flags.carboniteDelivered;
+        currentTaskText = "Deliver Carbonite to Engine (Use 'Interact' to pick up, move to Engine, 'Drop')";
+    } else if (state.flags.automationStarted) {
+        isTaskComplete = state.flags.storageUnlocked;
+        currentTaskText = "Let's automate refueling. Manual control corrupted. Need to support > 50% of fuel to unseal sealed sectors.";
+    } else {
+        currentTaskText = "Complete Boot Sequence";
+    }
+
+    // --- HANDLERS ---
+    const togglePause = () => {
+        if (state.paused) engine.setPaused(false);
+        else engine.setPaused(true);
+    };
+
+    return (
+        <div className="flex h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans relative">
+            
+            {/* LEFT: CANVAS */}
+            <div className="flex-1 relative h-full min-w-0 flex flex-col">
+                <div className="flex-1 relative overflow-hidden" onWheel={(e) => {
+                    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+                    setZoom(z => Math.max(0.5, Math.min(3.0, z + delta)));
+                }}>
+                    <GameCanvas 
+                        engine={engine} 
+                        manipulatorCode={state.manipulatorCode} 
+                        onToggleSensor={() => setShowSensor(!showSensor)}
+                        onSelectBuffer={(idx) => onSelectStorage('buffer', idx)}
+                        onSelectEngine={(idx) => onSelectStorage('engine', idx)}
+                        onSelectTile={(type, idx) => onSelectStorage(type, idx)}
+                        onSelectBot={(id) => {
+                            onSelectBot(id);
+                            // Note: setActiveTab is handled by the useEffect above monitoring selectedBotId
+                        }}
+                        onOpenInspector={() => onOpenModal('BOT_INSPECT')}
+                        showSensor={showSensor || activeTab === 'manipulator'}
+                        zoom={zoom}
+                        paused={state.paused}
+                        panOffset={panOffset}
+                        onPanChange={setPanOffset}
+                        selectedBotId={selectedBotId}
+                        isHUDVisible={true}
+                        editorUnlocked={state.flags.editorUnlocked}
+                    />
+
+                    <HUD 
+                        credits={state.credits}
+                        fuel={state.fuel}
+                        zoom={zoom}
+                        setZoom={setZoom}
+                        paused={state.paused}
+                        pauseRequested={state.pauseRequested}
+                        togglePause={togglePause}
+                        currentTaskText={currentTaskText}
+                        isTaskComplete={isTaskComplete}
+                    />
+                </div>
+            </div>
+
+            {/* RESIZER */}
+            {state.flags.editorUnlocked && (
+                <div 
+                    className="w-1 h-full cursor-col-resize bg-slate-800 hover:bg-space-accent hover:w-1 transition-colors flex flex-col justify-center items-center z-40"
+                    onMouseDown={startResizing}
+                />
+            )}
+
+            {/* RIGHT: EDITOR */}
+            <div 
+                className={`flex flex-col h-full bg-slate-900 border-l border-slate-700 overflow-hidden ${!isResizing ? 'transition-[width] duration-500 ease-out' : ''}`}
+                style={{ width: state.flags.editorUnlocked ? editorWidth : 0 }}
+            >
+                <div className="flex-1 overflow-hidden relative">
+                    <CodeEditor 
+                        bots={state.bots}
+                        manipulator={state.manipulator}
+                        credits={state.credits}
+                        bufferStackLevel={state.bufferStackLevel}
+                        manipulatorCode={state.manipulatorCode}
+                        globalCode={state.globalCode}
+                        activeTab={activeTab}
+                        onTabChange={setActiveTab}
+                        onUpdateManipulator={(c) => { actions.setManipulatorCode(c); engine.updateManipulatorCode(c); engine['log']('System', 'Manipulator updated.'); }}
+                        onUpdateGlobal={(c) => { actions.setGlobalCode(c); engine.updateGlobalCode(c); engine['log']('System', 'Global Lib updated.'); }}
+                        onUpdateBot={(id, c) => { engine.updateBotCode(id, c); engine['log']('System', 'Bot code updated.'); actions.setBots([...engine.state.bots]); }}
+                        onRenameBot={(id, n) => { engine.renameBot(id, n); actions.setBots([...engine.state.bots]); }}
+                        onBuyBot={() => { engine.buyBot(); actions.setBots([...engine.state.bots]); }}
+                        onUpgradeManipulator={(t) => { engine.upgradeManipulator(t); actions.setManipulator({...engine.state.manipulator}); actions.setCredits(engine.state.credits); }}
+                        onUpgradeBuffer={(t) => { engine.upgradeBuffer(t); actions.setBufferStackLevel(engine.state.bufferStackLevel); actions.setCredits(engine.state.credits); }}
+                        onToggleBotActive={(id) => { engine.toggleBotActive(id); actions.setBots([...engine.state.bots]); }}
+                        onRunSelectedBot={(id, c) => engine.runBotWithOverrides(id, c)}
+                        onOpenAcademy={() => window.dispatchEvent(new CustomEvent('open-docs', { detail: { category: state.flags.showTutorialBasics ? 'ACADEMY' : undefined } }))}
+                        showTutorialBasics={state.flags.showTutorialBasics}
+                        firstBotFound={state.flags.firstBotFound}
+                        editorWidth={editorWidth}
+                    />
+                </div>
+                
+                <div className="flex-shrink-0">
+                    <Console logs={state.logs} onClear={() => engine.clearLogs()} />
+                </div>
+            </div>
+
+        </div>
+    );
+};
+
+export default GameInterface;
