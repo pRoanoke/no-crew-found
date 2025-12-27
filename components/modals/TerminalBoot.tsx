@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import {SHIP_CENTER_Y} from "../../constants.ts";
+import { SHIP_CENTER_Y } from "../../constants";
 
 interface TerminalBootProps { 
     onComplete: () => void 

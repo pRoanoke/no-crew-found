@@ -92,7 +92,7 @@ export class GameStateManager {
             bufferGrid, engineGrid, hallwayGrid, storageGrid, quartersGrid, labGrid, miningGrid, doors, 
             manipulator: { id: 'arm-01', pos: manipPos, rangeLevel: 0, speedLevel: 0, cooldown: 0, maxCooldown: 60, holding: null, targetResourceId: null, armPos: { ...manipPos }, targetPos: { ...manipPos }, state: 'IDLE', crashed: false, isRunning: false, runId: 0 }, 
             manipulatorCode: BROKEN_MANIPULATOR_CODE, globalCode: DEFAULT_GLOBAL_CODE, bots: [initialBot], logs: [], tick: 0, stackLevel: 0, bufferStackLevel: 0, resourcesMined: 0, manualFuelDeposited: 0,
-            flags: { firstBotFound: false, storageUnlocked: false, tutorialComplete: false, showTutorialBasics: false, experiencedMode: false, editorUnlocked: false, generatorInspected: false, carboniteHarvested: false, carboniteDelivered: false, automationStarted: false, introSequenceComplete: false, manipulatorTutorialSeen: false, tutorialCarboniteStepSeen: false, tutorialGrabStepSeen: false, tutorialAutomationSeen: false }, 
+            flags: { firstBotFound: false, storageUnlocked: false, tutorialComplete: false, showTutorialBasics: false, experiencedMode: false, editorUnlocked: false, generatorInspected: false, carboniteHarvested: false, carboniteDelivered: false, automationStarted: false, introSequenceComplete: false, manipulatorTutorialSeen: false, tutorialCarboniteStepSeen: false, tutorialGrabStepSeen: false, tutorialAutomationSeen: false, tutorialBotCodeSeen: false }, 
             fuelEvent: null, paused: false, pauseRequested: false, stepMode: 'NONE',
             settings 
         };

@@ -2,6 +2,17 @@
 # CHANGELOG / IMPLEMENTATION STATUS
 
 ## ✅ DONE (Functional)
+- **Tutorial System**:
+  - **Refinement**: Added `activeTab` check to Tutorial Step 5 ("Action Memory"). This ensures the bot code explanation only appears **after** the player has actually clicked on the "Unit-Alpha" tab, preventing confusion when still on the Manipulator tab.
+  - **Sequence**: "Automation Unlock" sequence now requires **2 distinct drop actions** into the Engine to trigger.
+  - **New Step**: Added "Action Memory" step explaining the generated pseudocode.
+  - Implemented `TutorialOverlay` and `TutorialManager`.
+  - Added "New Recruit" walkthrough for the Manipulator coding interface.
+  - **Helper Syntax**: Added concrete code examples for `console.log` and `Array.find`.
+  - **Expansion**: Added multi-stage tutorial flow.
+  - **Interaction**: Implemented "Click-Through" masking on the Tutorial Overlay.
+- **Quest / Objectives**:
+  - **Update**: Changed the "Refuel Engine" task logic to trigger immediately after the *first* piece of Carbonite is delivered.
 - **Sound Effects**:
   - **Fix**: Restored missing audio (like Terminal Boot typing sounds) that occurred when `GameInterface` was removed from the Main Menu. Implemented a fallback SFX listener in `App.tsx` that handles non-spatial UI sounds when the game canvas is not active.
 - **Performance & Initialization**:
@@ -9,13 +20,6 @@
   - **UX Fix**: Implemented a transition `LoadingScreen` to mask the initialization lag when mounting the heavy Code Editor and Canvas components. This eliminates the UI freeze when clicking "Proceed".
 - **Manual Control**:
   - **Fix**: Manual controls are now persistently visible in the HUD even after automation (Unit-Alpha tab) is unlocked, allowing for emergency intervention at any time.
-- **Tutorial System**:
-  - **Refinement**: "Automation Unlock" sequence now requires **2 distinct drop actions** into the Engine to trigger, rather than simply dropping 2 items. This ensures the player actually performs the loop manually before automating it.
-  - Implemented `TutorialOverlay` and `TutorialManager`.
-  - Added "New Recruit" walkthrough for the Manipulator coding interface.
-  - **Helper Syntax**: Added concrete code examples for `console.log` and `Array.find`.
-  - **Expansion**: Added multi-stage tutorial flow.
-  - **Interaction**: Implemented "Click-Through" masking on the Tutorial Overlay.
 - **Console Performance & Reliability**:
   - **Optimization**: Memoized `LogMessageRenderer`.
   - **Fix**: `console.log` from within Bot scripts now correctly pipes to the Global Console (Bottom Right), in addition to the local Bot Terminal.

@@ -26,7 +26,7 @@ Items drift past the ship. The ship's speed (spawn rate of debris) depends on Fu
 | Resource | Color | Value | Fuel | Purpose |
 |:---|:---|:---|:---|:---|
 | **CARBONITE** | Black | 3 | **100** | **Primary Fuel**. The objective. |
-| **TRASH** | Slate | 1 | 30 | Emergency fuel. Better than nothing. |
+| **TRASH** | Slate | 1 | 30 | Emergency fuel. Construction material. |
 | **ICE** | Blue | 20 | 0 | **Hazard**. Melts in engine (wasted space). |
 | **IRON** | Grey | 10 | 15 | Low-grade fuel. Construction material. |
 | **COPPER** | Orange | 15 | 5 | Conductive material. |
@@ -62,14 +62,16 @@ Items drift past the ship. The ship's speed (spawn rate of debris) depends on Fu
   2. `INTERACT` (Pick up Carbonite).
   3. Move to Engine.
   4. `DROP` (Incinerate for Fuel).
-- **Unlock**: Fuel gauge rises. Ship drift speed increases.
+- **Outcome**: 
+  - Upon 1st Drop: Objective updates to "Consistently fuel engine to unlock sealed sectors".
+  - Upon 2nd Drop: Automation System (Bot Tab) unlocks.
 
 ### Phase 4: Automation (The Loop)
-- **Trigger**: First successful fuel delivery.
+- **Trigger**: Second successful fuel delivery.
 - **Event**: The Bot Terminal attempts to connect but gets "Radio Interference".
 - **Action**: The "Corruption" sequence plays in the terminal. The AI forces an overwrite.
 - **Unlock**: **Bot Code Editor** becomes available.
-- **Goal**: Write a script to automate the `Buffer -> Engine` loop.
+- **Goal**: Write a script to automate the `Buffer -> Engine` loop using the provided pseudocode comments as a guide.
 
 ### Phase 5: Stabilization (The Demo End)
 - **Trigger**: Fuel reaches 50% capacity (1000/2000).

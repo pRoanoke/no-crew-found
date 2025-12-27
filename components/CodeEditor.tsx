@@ -86,7 +86,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   const activeBot = bots.find(b => b.id === activeTab);
 
   // Responsive Layout Check
-  const isCompact = editorWidth < 600;
+  const isCompact = editorWidth < 650;
 
   const getDeployedCode = (tabId: string) => {
      if (tabId === 'manipulator') return manipulatorCode;

@@ -1,16 +1,17 @@
 
 import React from 'react';
-import { GameState } from '../types';
+import { GameState, Bot } from '../types';
 import TutorialOverlay, { TutorialStep } from './TutorialOverlay';
 import { GameEngine } from '../services/GameEngine';
 
 interface TutorialManagerProps {
     engine: GameEngine;
-    state: { flags: GameState['flags'], manipulatorCode: string };
+    state: { flags: GameState['flags'], manipulatorCode: string, bots: Bot[] };
     actions: any;
+    activeTab: string;
 }
 
-const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, actions }) => {
+const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, actions, activeTab }) => {
     
     // --- SEQUENCE 1: SENSOR INIT ---
     // Condition: Beginner Mode + Editor Unlocked + Step 1 NOT seen
@@ -203,6 +204,52 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
                 steps={AUTO_STEPS} 
                 onComplete={completeAuto}
                 onClose={completeAuto}
+            />
+        );
+    }
+
+    // --- SEQUENCE 5: BOT CODE EXPLANATION ---
+    // Condition: Automation Started + Seen 'Automation Available' + NOT seen code explanation
+    // CRITICAL: We also check if the user has ACTUALLY CLICKED the bot tab (activeTab === botId).
+    // This prevents the tutorial from showing up while the user is still looking at the Manipulator tab.
+    const botId = state.bots.length > 0 ? state.bots[0].id : null;
+    if (state.flags.showTutorialBasics && 
+        state.flags.automationStarted && 
+        state.flags.tutorialAutomationSeen &&
+        !state.flags.tutorialBotCodeSeen &&
+        botId && activeTab === botId
+    ) {
+        const BOT_CODE_STEPS: TutorialStep[] = [
+            {
+                targetId: 'tutorial-code-editor', // Target the whole editor since we can't target line numbers directly
+                title: 'Action Memory',
+                position: 'left',
+                text: (
+                    <span>
+                        Look at the comments in the code (Lines 6-10).<br/><br/>
+                        <code className="text-slate-400 bg-black/30 px-1 rounded text-xs font-mono block mb-2">
+                        // > await bot.move('right') 9 times<br/>
+                        // > await bot.take()
+                        </code>
+                        These are <b>approximate pseudocode</b> recordings of the manual actions you just performed.<br/><br/>
+                        Use this as a guide to write a real loop using <code>for</code> loops and <code>await bot.move()</code>.
+                    </span>
+                )
+            }
+        ];
+
+        const completeBotCode = () => {
+            engine.state.flags.tutorialBotCodeSeen = true;
+            engine.saveGame();
+            actions.setFlags({ ...engine.state.flags });
+        };
+
+        return (
+            <TutorialOverlay 
+                key="bot-code"
+                steps={BOT_CODE_STEPS} 
+                onComplete={completeBotCode}
+                onClose={completeBotCode}
             />
         );
     }

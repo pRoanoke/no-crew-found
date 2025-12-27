@@ -34,7 +34,7 @@ The application is a hybrid React/Canvas application wrapped in Electron.
 - `CodeEditor.tsx`: Monaco Editor wrapper with Linter/Intellisense. Supports responsive layout for small widths.
 - `Console.tsx`: Log display with memoization for performance.
 - `GameModals.tsx`: Router for modal overlays.
-- `TutorialManager.tsx`: **New**. Controller logic for guided walkthroughs.
+- `TutorialManager.tsx`: **New**. Controller logic for guided walkthroughs. Now includes Bot Code Explanation step.
 - `TutorialOverlay.tsx`: **New**. Visual component for spotlight/tooltip steps.
 - `DocsOverlay.tsx`: Manual/Documentation.
 - `MainMenu.tsx`: Start screen.

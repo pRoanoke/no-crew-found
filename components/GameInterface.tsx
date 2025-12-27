@@ -152,17 +152,21 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
     // --- TASK LOGIC ---
     let currentTaskText = "Scanning...";
     let isTaskComplete = false;
+    
     // (Logic moved from App.tsx)
     if (state.flags.tutorialComplete && !state.flags.generatorInspected) {
         currentTaskText = "Inspect Red Flashing Light (Engine Room)";
     } else if (state.flags.generatorInspected && !state.flags.carboniteHarvested) {
         currentTaskText = "Fix manipulator code to find and grab carbonite from the space junk flying around";
-    } else if (state.flags.carboniteHarvested && !state.flags.automationStarted) {
-        isTaskComplete = state.flags.carboniteDelivered;
+    } else if (state.flags.carboniteHarvested && !state.flags.carboniteDelivered) {
+        // Phase 3a: Harvested, needs first manual drop
+        isTaskComplete = false;
         currentTaskText = "Deliver Carbonite to Engine (Use 'Interact' to pick up, move to Engine, 'Drop')";
-    } else if (state.flags.automationStarted) {
+    } else if (state.flags.carboniteDelivered) {
+        // Phase 3b: First drop done. Now we need volume/automation.
+        // Triggers once the first piece of fuel hits the engine manually.
         isTaskComplete = state.flags.storageUnlocked;
-        currentTaskText = "Let's automate refueling. Manual control corrupted. Need to support > 50% of fuel to unseal sealed sectors.";
+        currentTaskText = "Need to fuel engine consistently to support high drift speed. Sealed sections will be opened after > 50% of fuel capacity.";
     } else {
         currentTaskText = "Complete Boot Sequence";
     }
@@ -182,7 +186,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
 
     return (
         <div className="flex h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans relative">
-            <TutorialManager engine={engine} state={state} actions={actions} />
+            <TutorialManager engine={engine} state={state} actions={actions} activeTab={activeTab} />
             
             {/* LEFT: CANVAS */}
             <div className="flex-1 relative h-full min-w-0 flex flex-col">

@@ -211,6 +211,7 @@ export interface GameState {
     tutorialCarboniteStepSeen: boolean; // New Recruit Tutorial: Step 2 (Carbonite filtering)
     tutorialGrabStepSeen: boolean; // New Recruit Tutorial: Step 3 (Grabbing logic)
     tutorialAutomationSeen: boolean; // New Recruit Tutorial: Step 4 (Automation/Bot Tab)
+    tutorialBotCodeSeen: boolean; // New Recruit Tutorial: Step 5 (Bot Pseudo-code explanation)
   };
   
   fuelEvent: FuelEvent | null;
