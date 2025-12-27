@@ -31,6 +31,7 @@ interface CodeEditorProps {
   firstBotFound: boolean;
   editorWidth: number;
   onToggleBotRollback: (id: string) => void;
+  onReady?: () => void; // Signal that Monaco is mounted and ready
 }
 
 const CodeEditor: React.FC<CodeEditorProps> = ({
@@ -57,7 +58,8 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   showTutorialBasics,
   firstBotFound,
   editorWidth,
-  onToggleBotRollback
+  onToggleBotRollback,
+  onReady
 }) => {
   const [tempCode, setTempCode] = useState('');
   const [showDocs, setShowDocs] = useState(false);
@@ -341,6 +343,9 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     // ===== 🔥 SETUP LINTING (RUNS ON FIRST MOUNT) =====
     lintDisposerRef.current?.();
     lintDisposerRef.current = setupLinting();
+
+    // SIGNAL READY
+    if (onReady) onReady();
   };
 
   const handleEditorChange = (value: string | undefined) => {
@@ -548,7 +553,8 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                  {!isManipulator && !isGlobal && activeBot && (
                      <>
                         <div 
-                            onClick={() => !isConfigDisabled && handleToggleRollback()} 
+                            onClick={() => !isConfigDisabled && handleToggleRollback()}
+                            id="tutorial-rollback-btn"
                             className={`group relative flex items-center gap-3 px-3 py-1.5 rounded-lg border transition-all select-none 
                                 ${isConfigDisabled 
                                     ? 'opacity-50 cursor-not-allowed bg-slate-900 border-slate-800' 
@@ -564,6 +570,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
 
                         <div 
                             onClick={() => !isConfigDisabled && handleToggleLoop()} 
+                            id="tutorial-loop-btn"
                             className={`group relative flex items-center gap-3 px-3 py-1.5 rounded-lg border transition-all select-none
                                 ${isConfigDisabled
                                     ? 'opacity-50 cursor-not-allowed bg-slate-900 border-slate-800'

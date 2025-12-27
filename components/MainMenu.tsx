@@ -10,6 +10,14 @@ interface MainMenuProps {
 
 const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onContinue, onSettings, hasSave }) => {
   const [showConfirm, setShowConfirm] = useState(false);
+  const [isElectron, setIsElectron] = useState(false);
+  
+  useEffect(() => {
+      // Check for Electron API exposed via preload
+      if ((window as any).electronAPI) {
+          setIsElectron(true);
+      }
+  }, []);
   
   // Animation State
   const [text, setText] = useState('');
@@ -183,12 +191,14 @@ const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onContinue, onSettings, 
                  SETTINGS
                </button>
 
-               <button 
-                 onClick={handleExit}
-                 className="px-8 py-4 bg-slate-950 hover:bg-red-950 text-red-900 hover:text-red-500 font-bold rounded-lg transition-all border border-slate-800 hover:border-red-900"
-               >
-                 EXIT
-               </button>
+               {isElectron && (
+                   <button 
+                     onClick={handleExit}
+                     className="px-8 py-4 bg-slate-950 hover:bg-red-950 text-red-900 hover:text-red-500 font-bold rounded-lg transition-all border border-slate-800 hover:border-red-900"
+                   >
+                     EXIT
+                   </button>
+               )}
                
                <div className="mt-8 text-[0.625rem] text-slate-600 font-mono">
                  v0.0.1a &bull; SYSTEM READY

@@ -196,6 +196,7 @@ export interface GameState {
   resourcesMined: number;
   manualFuelDeposited: number; // Track manual deposits for automation trigger
   flags: {
+    // Logic Flags (Keep explicit as they trigger mechanics)
     firstBotFound: boolean;
     storageUnlocked: boolean; // Quest Step 2 (Requires Fuel)
     tutorialComplete: boolean; 
@@ -207,11 +208,9 @@ export interface GameState {
     carboniteDelivered: boolean; // Quest Step: First fuel delivered
     automationStarted: boolean; // Quest Step: Player clicked corrupt manual control
     introSequenceComplete: boolean; // Tracks if the bot intro animation has played
-    manipulatorTutorialSeen: boolean; // New Recruit Tutorial: Has seen the manipulator editor intro
-    tutorialCarboniteStepSeen: boolean; // New Recruit Tutorial: Step 2 (Carbonite filtering)
-    tutorialGrabStepSeen: boolean; // New Recruit Tutorial: Step 3 (Grabbing logic)
-    tutorialAutomationSeen: boolean; // New Recruit Tutorial: Step 4 (Automation/Bot Tab)
-    tutorialBotCodeSeen: boolean; // New Recruit Tutorial: Step 5 (Bot Pseudo-code explanation)
+    
+    // Generic UI Flags (Decoupled from specific steps)
+    seenTutorials: string[]; 
   };
   
   fuelEvent: FuelEvent | null;

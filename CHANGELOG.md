@@ -2,6 +2,10 @@
 # CHANGELOG / IMPLEMENTATION STATUS
 
 ## ✅ DONE (Functional)
+- **UI & Animation**:
+  - **Lazy Loading**: `CodeEditor` now mounts cleanly behind the scenes before animating its width (0 -> 600px). This eliminates the layout thrashing/lag when unlocking the editor in Phase 2.
+  - **Tutorial Timing**: The "Initialize Sensors" tutorial overlay now waits for the editor expansion animation to finish before appearing, ensuring it anchors correctly to the visible element.
+  - **Web Compatibility**: Hidden "EXIT" buttons in Main Menu and Pause Menu when running in a browser environment (non-Electron).
 - **Tutorial System**:
   - **Refinement**: Added `activeTab` check to Tutorial Step 5 ("Action Memory"). This ensures the bot code explanation only appears **after** the player has actually clicked on the "Unit-Alpha" tab, preventing confusion when still on the Manipulator tab.
   - **Sequence**: "Automation Unlock" sequence now requires **2 distinct drop actions** into the Engine to trigger.

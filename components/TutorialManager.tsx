@@ -9,15 +9,23 @@ interface TutorialManagerProps {
     state: { flags: GameState['flags'], manipulatorCode: string, bots: Bot[] };
     actions: any;
     activeTab: string;
+    isAnimationComplete?: boolean;
 }
 
-const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, actions, activeTab }) => {
+const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, actions, activeTab, isAnimationComplete }) => {
     
+    const hasSeen = (id: string) => state.flags.seenTutorials.includes(id);
+    const markSeen = (id: string) => {
+        engine.markTutorialSeen(id);
+        actions.setFlags({ ...engine.state.flags });
+    };
+
     // --- SEQUENCE 1: SENSOR INIT ---
-    // Condition: Beginner Mode + Editor Unlocked + Step 1 NOT seen
+    // Condition: Beginner Mode + Editor Unlocked + Animation DONE + Step 1 NOT seen
     if (state.flags.showTutorialBasics && 
         state.flags.editorUnlocked && 
-        !state.flags.manipulatorTutorialSeen
+        isAnimationComplete &&
+        !hasSeen('MANIPULATOR_INTRO')
     ) {
         const INTRO_STEPS: TutorialStep[] = [
             {
@@ -60,20 +68,12 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
             }
         ];
 
-        const completeIntro = () => {
-            // Update Engine State
-            engine.state.flags.manipulatorTutorialSeen = true;
-            engine.saveGame();
-            // Sync React State
-            actions.setFlags({ ...engine.state.flags });
-        };
-
         return (
             <TutorialOverlay 
                 key="intro"
                 steps={INTRO_STEPS} 
-                onComplete={completeIntro}
-                onClose={completeIntro}
+                onComplete={() => markSeen('MANIPULATOR_INTRO')}
+                onClose={() => markSeen('MANIPULATOR_INTRO')}
             />
         );
     }
@@ -81,8 +81,8 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     // --- SEQUENCE 2: CARBONITE FILTER ---
     // Condition: Step 1 SEEN + code contains sensor() + Step 2 NOT seen
     if (state.flags.showTutorialBasics && 
-        state.flags.manipulatorTutorialSeen && 
-        !state.flags.tutorialCarboniteStepSeen &&
+        hasSeen('MANIPULATOR_INTRO') && 
+        !hasSeen('CARBONITE_FILTER') &&
         state.manipulatorCode.includes('manipulator.sensor()')
     ) {
         const CARBONITE_STEPS: TutorialStep[] = [
@@ -111,18 +111,12 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
             }
         ];
 
-        const completeCarbonite = () => {
-            engine.state.flags.tutorialCarboniteStepSeen = true;
-            engine.saveGame();
-            actions.setFlags({ ...engine.state.flags });
-        };
-
         return (
             <TutorialOverlay 
                 key="carbonite"
                 steps={CARBONITE_STEPS} 
-                onComplete={completeCarbonite}
-                onClose={completeCarbonite}
+                onComplete={() => markSeen('CARBONITE_FILTER')}
+                onClose={() => markSeen('CARBONITE_FILTER')}
             />
         );
     }
@@ -130,8 +124,8 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     // --- SEQUENCE 3: GRAB LOGIC ---
     // Condition: Step 2 SEEN + code contains filtering logic + Step 3 NOT seen
     if (state.flags.showTutorialBasics && 
-        state.flags.tutorialCarboniteStepSeen && 
-        !state.flags.tutorialGrabStepSeen &&
+        hasSeen('CARBONITE_FILTER') && 
+        !hasSeen('GRAB_LOGIC') &&
         (state.manipulatorCode.includes('ItemType.CARBONITE') || state.manipulatorCode.includes('detected.find'))
     ) {
         const GRAB_STEPS: TutorialStep[] = [
@@ -152,18 +146,12 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
             }
         ];
 
-        const completeGrab = () => {
-            engine.state.flags.tutorialGrabStepSeen = true;
-            engine.saveGame();
-            actions.setFlags({ ...engine.state.flags });
-        };
-
         return (
             <TutorialOverlay 
                 key="grab"
                 steps={GRAB_STEPS} 
-                onComplete={completeGrab}
-                onClose={completeGrab}
+                onComplete={() => markSeen('GRAB_LOGIC')}
+                onClose={() => markSeen('GRAB_LOGIC')}
             />
         );
     }
@@ -173,7 +161,7 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     // Note: automationStarted is set by GameEngine when carbonite is manually delivered.
     if (state.flags.showTutorialBasics && 
         state.flags.automationStarted && 
-        !state.flags.tutorialAutomationSeen
+        !hasSeen('AUTOMATION_UNLOCK')
     ) {
         const AUTO_STEPS: TutorialStep[] = [
             {
@@ -192,18 +180,12 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
             }
         ];
 
-        const completeAuto = () => {
-            engine.state.flags.tutorialAutomationSeen = true;
-            engine.saveGame();
-            actions.setFlags({ ...engine.state.flags });
-        };
-
         return (
             <TutorialOverlay 
                 key="automation"
                 steps={AUTO_STEPS} 
-                onComplete={completeAuto}
-                onClose={completeAuto}
+                onComplete={() => markSeen('AUTOMATION_UNLOCK')}
+                onClose={() => markSeen('AUTOMATION_UNLOCK')}
             />
         );
     }
@@ -215,8 +197,8 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     const botId = state.bots.length > 0 ? state.bots[0].id : null;
     if (state.flags.showTutorialBasics && 
         state.flags.automationStarted && 
-        state.flags.tutorialAutomationSeen &&
-        !state.flags.tutorialBotCodeSeen &&
+        hasSeen('AUTOMATION_UNLOCK') &&
+        !hasSeen('BOT_CODE') &&
         botId && activeTab === botId
     ) {
         const BOT_CODE_STEPS: TutorialStep[] = [
@@ -238,18 +220,74 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
             }
         ];
 
-        const completeBotCode = () => {
-            engine.state.flags.tutorialBotCodeSeen = true;
-            engine.saveGame();
-            actions.setFlags({ ...engine.state.flags });
-        };
-
         return (
             <TutorialOverlay 
                 key="bot-code"
                 steps={BOT_CODE_STEPS} 
-                onComplete={completeBotCode}
-                onClose={completeBotCode}
+                onComplete={() => markSeen('BOT_CODE')}
+                onClose={() => markSeen('BOT_CODE')}
+            />
+        );
+    }
+
+    // --- SEQUENCE 6: ROLLBACK ---
+    // Condition: Seen Code Explanation + NOT seen Rollback + Bot tab active
+    if (state.flags.showTutorialBasics && 
+        hasSeen('BOT_CODE') && 
+        !hasSeen('ROLLBACK') &&
+        botId && activeTab === botId
+    ) {
+        const ROLLBACK_STEPS: TutorialStep[] = [
+            {
+                targetId: 'tutorial-rollback-btn',
+                title: 'Crash Safety',
+                position: 'top',
+                text: (
+                    <span>
+                        Bots running experimental code often crash into walls. <br/><br/>
+                        Enable <b>ROLLBACK</b> to make them automatically reverse their last move when they crash, preventing them from getting stuck.
+                    </span>
+                )
+            }
+        ];
+
+        return (
+            <TutorialOverlay 
+                key="rollback"
+                steps={ROLLBACK_STEPS} 
+                onComplete={() => markSeen('ROLLBACK')}
+                onClose={() => markSeen('ROLLBACK')}
+            />
+        );
+    }
+
+    // --- SEQUENCE 7: LOOP ---
+    // Condition: Seen Rollback + NOT seen Loop + Bot tab active
+    if (state.flags.showTutorialBasics && 
+        hasSeen('ROLLBACK') && 
+        !hasSeen('LOOP') &&
+        botId && activeTab === botId
+    ) {
+        const LOOP_STEPS: TutorialStep[] = [
+            {
+                targetId: 'tutorial-loop-btn',
+                title: 'Infinite Loop',
+                position: 'top',
+                text: (
+                    <span>
+                        By default, scripts run once and stop. <br/><br/>
+                        Enable <b>LOOP</b> to make the bot automatically restart the script immediately after it finishes. Essential for delivery routes.
+                    </span>
+                )
+            }
+        ];
+
+        return (
+            <TutorialOverlay 
+                key="loop"
+                steps={LOOP_STEPS} 
+                onComplete={() => markSeen('LOOP')}
+                onClose={() => markSeen('LOOP')}
             />
         );
     }

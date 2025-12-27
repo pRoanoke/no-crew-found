@@ -51,6 +51,27 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
     const [activeTab, setActiveTab] = useState<string>('manipulator');
     const [showSensor, setShowSensor] = useState(false);
 
+    // --- LAZY LOAD / ANIMATION STATE ---
+    const showEditor = state.flags.editorUnlocked;
+    const [editorReady, setEditorReady] = useState(false);
+    const [animComplete, setAnimComplete] = useState(false);
+
+    // If editor gets locked (re-roll/new game), reset ready state
+    useEffect(() => {
+        if (!showEditor) {
+            setEditorReady(false);
+            setAnimComplete(false);
+        }
+    }, [showEditor]);
+
+    // Trigger animation complete after CSS transition (500ms)
+    useEffect(() => {
+        if (editorReady && showEditor) {
+            const t = setTimeout(() => setAnimComplete(true), 600);
+            return () => clearTimeout(t);
+        }
+    }, [editorReady, showEditor]);
+
     // --- SYNC SELECTION & TABS ---
     // If parent selects a bot (e.g. via discovery event), switch tab to it
     useEffect(() => {
@@ -181,12 +202,22 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
     const selectedBot = selectedBotId ? state.bots.find(b => b.id === selectedBotId) : null;
     
     // Always show HUD if a bot is selected and visible
-    // Modified: removed logic that hides it when automationStarted is true
     const shouldShowHUD = selectedBot !== null;
+
+    // EDITOR WIDTH LOGIC
+    // We only set width if it is unlocked AND fully mounted.
+    // This allows the heavy CodeEditor to mount invisibly (width 0) first, avoiding jank during animation.
+    const currentEditorWidth = (showEditor && editorReady) ? editorWidth : 0;
 
     return (
         <div className="flex h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans relative">
-            <TutorialManager engine={engine} state={state} actions={actions} activeTab={activeTab} />
+            <TutorialManager 
+                engine={engine} 
+                state={state} 
+                actions={actions} 
+                activeTab={activeTab} 
+                isAnimationComplete={animComplete}
+            />
             
             {/* LEFT: CANVAS */}
             <div className="flex-1 relative h-full min-w-0 flex flex-col">
@@ -241,40 +272,46 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
             {/* RIGHT: EDITOR */}
             <div 
                 className={`flex flex-col h-full bg-slate-900 border-l border-slate-700 overflow-hidden ${!isResizing ? 'transition-[width] duration-500 ease-out' : ''}`}
-                style={{ width: state.flags.editorUnlocked ? editorWidth : 0 }}
+                style={{ width: currentEditorWidth }}
             >
-                <div className="flex-1 overflow-hidden relative">
-                    <CodeEditor 
-                        bots={state.bots}
-                        manipulator={state.manipulator}
-                        credits={state.credits}
-                        bufferStackLevel={state.bufferStackLevel}
-                        manipulatorCode={state.manipulatorCode}
-                        globalCode={state.globalCode}
-                        activeTab={activeTab}
-                        onTabChange={setActiveTab}
-                        onUpdateManipulator={(c) => { actions.setManipulatorCode(c); engine.updateManipulatorCode(c); engine['log']('System', 'Manipulator updated.'); }}
-                        onUpdateGlobal={(c) => { actions.setGlobalCode(c); engine.updateGlobalCode(c); engine['log']('System', 'Global Lib updated.'); }}
-                        onUpdateBot={(id, c) => { engine.updateBotCode(id, c); engine['log']('System', 'Bot code updated.'); actions.setBots([...engine.state.bots]); }}
-                        onRenameBot={(id, n) => { engine.renameBot(id, n); actions.setBots([...engine.state.bots]); }}
-                        onBuyBot={() => { engine.buyBot(); actions.setBots([...engine.state.bots]); }}
-                        onUpgradeManipulator={(t) => { engine.upgradeManipulator(t); actions.setManipulator({...engine.state.manipulator}); actions.setCredits(engine.state.credits); }}
-                        onUpgradeBuffer={(t) => { engine.upgradeBuffer(t); actions.setBufferStackLevel(engine.state.bufferStackLevel); actions.setCredits(engine.state.credits); }}
-                        onToggleBotActive={(id) => { engine.toggleBotActive(id); actions.setBots([...engine.state.bots]); }}
-                        onToggleBotLoop={(id, loop) => { engine.setBotLoop(id, loop); actions.setBots([...engine.state.bots]); }}
-                        onTriggerBot={(id) => { engine.triggerBotExecution(id); actions.setBots([...engine.state.bots]); }}
-                        onRunSelectedBot={(id, c) => engine.runBotWithOverrides(id, c)}
-                        onOpenAcademy={() => window.dispatchEvent(new CustomEvent('open-docs', { detail: { category: state.flags.showTutorialBasics ? 'ACADEMY' : undefined } }))}
-                        showTutorialBasics={state.flags.showTutorialBasics}
-                        firstBotFound={state.flags.firstBotFound}
-                        editorWidth={editorWidth}
-                        onToggleBotRollback={(id) => { engine.setBotRollback(id, !engine.state.bots.find(b => b.id === id)?.rollback); actions.setBots([...engine.state.bots]); }}
-                    />
-                </div>
-                
-                <div className="flex-shrink-0">
-                    <Console logs={state.logs} onClear={() => engine.clearLogs()} />
-                </div>
+                {/* LAZY RENDER: Only render content if unlocked. This ensures mounting happens 'on demand' or is maintained if already open. */}
+                {showEditor && (
+                    <>
+                        <div className="flex-1 overflow-hidden relative">
+                            <CodeEditor 
+                                bots={state.bots}
+                                manipulator={state.manipulator}
+                                credits={state.credits}
+                                bufferStackLevel={state.bufferStackLevel}
+                                manipulatorCode={state.manipulatorCode}
+                                globalCode={state.globalCode}
+                                activeTab={activeTab}
+                                onTabChange={setActiveTab}
+                                onUpdateManipulator={(c) => { actions.setManipulatorCode(c); engine.updateManipulatorCode(c); engine['log']('System', 'Manipulator updated.'); }}
+                                onUpdateGlobal={(c) => { actions.setGlobalCode(c); engine.updateGlobalCode(c); engine['log']('System', 'Global Lib updated.'); }}
+                                onUpdateBot={(id, c) => { engine.updateBotCode(id, c); engine['log']('System', 'Bot code updated.'); actions.setBots([...engine.state.bots]); }}
+                                onRenameBot={(id, n) => { engine.renameBot(id, n); actions.setBots([...engine.state.bots]); }}
+                                onBuyBot={() => { engine.buyBot(); actions.setBots([...engine.state.bots]); }}
+                                onUpgradeManipulator={(t) => { engine.upgradeManipulator(t); actions.setManipulator({...engine.state.manipulator}); actions.setCredits(engine.state.credits); }}
+                                onUpgradeBuffer={(t) => { engine.upgradeBuffer(t); actions.setBufferStackLevel(engine.state.bufferStackLevel); actions.setCredits(engine.state.credits); }}
+                                onToggleBotActive={(id) => { engine.toggleBotActive(id); actions.setBots([...engine.state.bots]); }}
+                                onToggleBotLoop={(id, loop) => { engine.setBotLoop(id, loop); actions.setBots([...engine.state.bots]); }}
+                                onTriggerBot={(id) => { engine.triggerBotExecution(id); actions.setBots([...engine.state.bots]); }}
+                                onRunSelectedBot={(id, c) => engine.runBotWithOverrides(id, c)}
+                                onOpenAcademy={() => window.dispatchEvent(new CustomEvent('open-docs', { detail: { category: state.flags.showTutorialBasics ? 'ACADEMY' : undefined } }))}
+                                showTutorialBasics={state.flags.showTutorialBasics}
+                                firstBotFound={state.flags.firstBotFound}
+                                editorWidth={editorWidth}
+                                onToggleBotRollback={(id) => { engine.setBotRollback(id, !engine.state.bots.find(b => b.id === id)?.rollback); actions.setBots([...engine.state.bots]); }}
+                                onReady={() => setEditorReady(true)}
+                            />
+                        </div>
+                        
+                        <div className="flex-shrink-0">
+                            <Console logs={state.logs} onClear={() => engine.clearLogs()} />
+                        </div>
+                    </>
+                )}
             </div>
 
         </div>

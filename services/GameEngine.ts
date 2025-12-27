@@ -132,6 +132,13 @@ export class GameEngine {
 
   // --- INTERACTION ---
 
+  public markTutorialSeen(tutorialId: string) {
+      if (!this.state.flags.seenTutorials.includes(tutorialId)) {
+          this.state.flags.seenTutorials.push(tutorialId);
+          this.saveGame();
+      }
+  }
+
   public inspectGenerator() {
       if (!this.state.flags.generatorInspected) {
           this.state.flags.generatorInspected = true;

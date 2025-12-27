@@ -92,7 +92,10 @@ export class GameStateManager {
             bufferGrid, engineGrid, hallwayGrid, storageGrid, quartersGrid, labGrid, miningGrid, doors, 
             manipulator: { id: 'arm-01', pos: manipPos, rangeLevel: 0, speedLevel: 0, cooldown: 0, maxCooldown: 60, holding: null, targetResourceId: null, armPos: { ...manipPos }, targetPos: { ...manipPos }, state: 'IDLE', crashed: false, isRunning: false, runId: 0 }, 
             manipulatorCode: BROKEN_MANIPULATOR_CODE, globalCode: DEFAULT_GLOBAL_CODE, bots: [initialBot], logs: [], tick: 0, stackLevel: 0, bufferStackLevel: 0, resourcesMined: 0, manualFuelDeposited: 0,
-            flags: { firstBotFound: false, storageUnlocked: false, tutorialComplete: false, showTutorialBasics: false, experiencedMode: false, editorUnlocked: false, generatorInspected: false, carboniteHarvested: false, carboniteDelivered: false, automationStarted: false, introSequenceComplete: false, manipulatorTutorialSeen: false, tutorialCarboniteStepSeen: false, tutorialGrabStepSeen: false, tutorialAutomationSeen: false, tutorialBotCodeSeen: false }, 
+            flags: { 
+                firstBotFound: false, storageUnlocked: false, tutorialComplete: false, showTutorialBasics: false, experiencedMode: false, editorUnlocked: false, generatorInspected: false, carboniteHarvested: false, carboniteDelivered: false, automationStarted: false, introSequenceComplete: false, 
+                seenTutorials: [] 
+            }, 
             fuelEvent: null, paused: false, pauseRequested: false, stepMode: 'NONE',
             settings 
         };
@@ -135,8 +138,28 @@ export class GameStateManager {
             if (data.fuelEvent) state.fuelEvent = data.fuelEvent;
             if (data.resourcesMined !== undefined) state.resourcesMined = data.resourcesMined;
             if (data.manualFuelDeposited !== undefined) state.manualFuelDeposited = data.manualFuelDeposited;
-            // if (data.settings) state.settings = data.settings; // REMOVED to prevent overwriting separated settings
-            if (data.flags) Object.assign(state.flags, data.flags);
+            
+            if (data.flags) {
+                // Preserve logic flags
+                const { seenTutorials, ...legacyFlags } = data.flags;
+                Object.assign(state.flags, legacyFlags);
+                
+                // Initialize seenTutorials if exists, else migrate legacy flags
+                if (Array.isArray(data.flags.seenTutorials)) {
+                    state.flags.seenTutorials = data.flags.seenTutorials;
+                } else {
+                    // MIGRATION: Convert old booleans to generic strings
+                    state.flags.seenTutorials = [];
+                    if (data.flags.manipulatorTutorialSeen) state.flags.seenTutorials.push('MANIPULATOR_INTRO');
+                    if (data.flags.tutorialCarboniteStepSeen) state.flags.seenTutorials.push('CARBONITE_FILTER');
+                    if (data.flags.tutorialGrabStepSeen) state.flags.seenTutorials.push('GRAB_LOGIC');
+                    if (data.flags.tutorialAutomationSeen) state.flags.seenTutorials.push('AUTOMATION_UNLOCK');
+                    if (data.flags.tutorialBotCodeSeen) state.flags.seenTutorials.push('BOT_CODE');
+                    if (data.flags.tutorialRollbackSeen) state.flags.seenTutorials.push('ROLLBACK');
+                    if (data.flags.tutorialLoopSeen) state.flags.seenTutorials.push('LOOP');
+                }
+            }
+
             if (data.manipulatorLevels) { state.manipulator.rangeLevel = data.manipulatorLevels.range || 0; state.manipulator.speedLevel = data.manipulatorLevels.speed || 0; state.manipulator.maxCooldown = Math.max(10, 60 - (state.manipulator.speedLevel * 10)); }
             
             const loadGrid = (target: GridCell[], source: any[]) => { if (!source) return; for (let i = 0; i < Math.min(target.length, source.length); i++) { target[i].items = source[i].items || []; target[i].unlocked = source[i].unlocked; } };
