@@ -19,7 +19,7 @@ const TypeTooltip: React.FC<{ type: string; children: React.ReactNode }> = ({ ty
         <span className="group relative inline-block cursor-help border-b border-dashed border-slate-500">
             {children}
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 p-3 bg-slate-950 border border-slate-700 rounded shadow-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
-                <pre className="text-[10px] text-slate-300 font-mono whitespace-pre-wrap">{code}</pre>
+                <pre className="text-[0.625rem] text-slate-300 font-mono whitespace-pre-wrap">{code}</pre>
             </div>
         </span>
     );
@@ -59,7 +59,7 @@ const DocCodeBlock = ({ code }: { code: string }) => (
     <pre>{code}</pre>
     <button 
       onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(code); }}
-      className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 bg-slate-800 text-slate-400 hover:text-white text-xs px-2 py-1 rounded transition-opacity"
+      className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 bg-slate-800 text-slate-400 hover:text-white text-[0.625rem] px-2 py-1 rounded transition-opacity"
     >
       Copy
     </button>
@@ -107,8 +107,8 @@ const DocCard = ({ title, signature, desc, params, returns, example, isAsync }: 
          {title}
        </h4>
        <div className="flex gap-2">
-         {isAsync && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-900/50 text-purple-300 border border-purple-700 tracking-wider">ASYNC</span>}
-         {!isAsync && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-900/50 text-blue-300 border border-blue-700 tracking-wider">SYNC</span>}
+         {isAsync && <span className="px-2 py-0.5 rounded text-[0.625rem] font-bold bg-purple-900/50 text-purple-300 border border-purple-700 tracking-wider">ASYNC</span>}
+         {!isAsync && <span className="px-2 py-0.5 rounded text-[0.625rem] font-bold bg-blue-900/50 text-blue-300 border border-blue-700 tracking-wider">SYNC</span>}
        </div>
     </div>
     

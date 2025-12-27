@@ -35,7 +35,7 @@ const BotInspectorModal: React.FC<BotInspectorModalProps> = ({ engine, selectedB
                     </div>
                     <div>
                         <h2 className="text-xl font-bold text-white tracking-wide uppercase font-mono">{bot.name}</h2>
-                        <div className="text-[10px] text-slate-400">ID: {bot.id.toUpperCase()}</div>
+                        <div className="text-[0.625rem] text-slate-400">ID: {bot.id.toUpperCase()}</div>
                     </div>
                 </div>
                 <div className={`px-3 py-1 rounded text-xs font-bold font-mono border ${bot.active ? 'bg-green-900/50 border-green-500 text-green-400' : 'bg-red-900/50 border-red-500 text-red-400'}`}>
@@ -58,7 +58,7 @@ const BotInspectorModal: React.FC<BotInspectorModalProps> = ({ engine, selectedB
                                 {slots.map((type, idx) => (
                                     <div key={idx} className={`aspect-square rounded-sm border ${type ? 'border-slate-500' : 'border-slate-800 bg-slate-800/50'}`} title={type || 'Empty'}>
                                         {type && (
-                                        <div className="w-full h-full flex items-center justify-center text-[10px]">
+                                        <div className="w-full h-full flex items-center justify-center text-[0.625rem]">
                                             {type === 'CARBONITE' && '⚫'}
                                             {type === 'IRON' && '⚪'}
                                             {type === 'GOLD' && '🟡'}
@@ -74,7 +74,7 @@ const BotInspectorModal: React.FC<BotInspectorModalProps> = ({ engine, selectedB
 
                         <div className="bg-black/40 border border-slate-700 p-3 rounded">
                         <span className="text-xs text-slate-500 font-bold uppercase block mb-1">Status Log</span>
-                        <div className="font-mono text-[10px] text-slate-300 h-16 overflow-y-auto whitespace-pre-wrap">
+                        <div className="font-mono text-[0.625rem] text-slate-300 h-16 overflow-y-auto whitespace-pre-wrap">
                             {bot.crashed ? <span className="text-red-500">&gt;&gt; CRITICAL FAILURE<br/>&gt;&gt; {bot.errorMessage}</span> : 
                                 bot.active ? <span className="text-green-500 animate-pulse">&gt;&gt; RUNNING SCRIPT...<br/>&gt;&gt; ACTION: {bot.currentAction?.type || "THINKING"}</span> :
                                 <span className="text-slate-500">&gt;&gt; STANDBY MODE<br/>&gt;&gt; AWAITING INPUT</span>}

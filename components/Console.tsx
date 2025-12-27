@@ -63,13 +63,13 @@ const Console: React.FC<ConsoleProps> = ({ logs, onClear }) => {
   return (
     <div className="flex flex-col h-48 bg-black border-t border-slate-700">
         <div className="flex justify-between items-center px-2 py-1 bg-slate-900 border-b border-slate-800">
-            <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider flex items-center gap-2">
+            <span className="text-[0.625rem] text-slate-500 font-bold uppercase tracking-wider flex items-center gap-2">
                 System Log 
                 <span className="text-slate-600 font-normal normal-case tracking-normal">(Ctrl+Click keywords for docs)</span>
             </span>
             <button 
                 onClick={onClear} 
-                className="text-[10px] text-slate-400 hover:text-white hover:bg-slate-700 px-2 py-0.5 rounded transition-colors"
+                className="text-[0.625rem] text-slate-400 hover:text-white hover:bg-slate-700 px-2 py-0.5 rounded transition-colors"
             >
                 Clear
             </button>
@@ -90,7 +90,7 @@ const Console: React.FC<ConsoleProps> = ({ logs, onClear }) => {
               </span>
               <LogMessageRenderer message={log.message} type={log.type} />
               {log.count > 1 && (
-                 <span className="ml-2 bg-slate-700 text-slate-300 px-1 rounded text-[10px] font-bold select-none">
+                 <span className="ml-2 bg-slate-700 text-slate-300 px-1 rounded text-[0.625rem] font-bold select-none">
                    x{log.count}
                  </span>
               )}

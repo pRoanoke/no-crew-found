@@ -40,12 +40,14 @@
   - **Control**: Added `sfx-stop` event to allow programmatic stopping of looping sound effects.
 - **Settings**:
   - Added "Interface Size" slider to Settings Menu (0.75x to 1.5x scaling).
+  - **Safe Scaling**: Implemented resolution-aware clamping. The app now automatically caps the effective UI scale based on `window.innerHeight` to prevent clipping on small screens (e.g., 720p displays max out at 1.0x).
 - **Fixes**:
   - **State Sync**: Fixed critical race condition where starting a "New Game" immediately after playing a previous session would display stale bot tabs in the Editor. Force-synced flags in `App.tsx`.
   - **Auto-Select**: 
     - **Reverted/Improved**: Implemented global auto-select. If a bot exists and nothing is selected, it is selected immediately. This ensures the Bot Terminal and "Connecting..." animation always appear at the start of a New Game.
     - **Terminal Logic**: Fixed bug where the "Connecting..." initialization sequence was hidden because the Editor was already unlocked. Added explicit check for `!introSequenceComplete`.
   - **Shadow Start**: Fixed an issue where the game loop and HUD would start initializing in the background ("shadowly") while the Boot Sequence modal was still active. The game state now remains in `MENU` until the user clicks "Proceed" in the terminal.
+  - **UI Scaling**: Replaced hardcoded pixel values (e.g., `text-[10px]`) with `rem` units across the HUD, Bot Terminal, and Modals. This ensures the "Interface Size" setting correctly scales all UI text.
   - **Error Handling**: Fixed "Unknown Runtime Error" by correctly processing string exceptions from Promises.
   - **Helpful Hints**: Added actionable hints (e.g., "Check bot.carry < bot.capacity") when bots crash due to logic errors.
   - **Generator Interaction**: Correctly triggers the `GENERATOR_DIAGNOSTIC` modal via Manual Bot Control ("INTERACT" button) near the Generator.

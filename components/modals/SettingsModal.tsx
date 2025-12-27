@@ -9,11 +9,22 @@ interface SettingsModalProps {
 
 const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, settings, onSettingChange }) => {
     const [isFullscreen, setIsFullscreen] = useState(false);
+    const [maxSafeScale, setMaxSafeScale] = useState(1.5);
 
     useEffect(() => {
         if ((window as any).electronAPI) {
             (window as any).electronAPI.isFullscreen().then(setIsFullscreen);
         }
+
+        // Calculate max safe scale based on resolution
+        const checkSafeScale = () => {
+             // 720px is the baseline height for 1.0x scale
+             const calculated = Math.max(0.75, window.innerHeight / 720);
+             setMaxSafeScale(calculated);
+        };
+        checkSafeScale();
+        window.addEventListener('resize', checkSafeScale);
+        return () => window.removeEventListener('resize', checkSafeScale);
     }, []);
 
     const toggleFullscreen = () => {
@@ -22,6 +33,10 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, settings, onSett
             setIsFullscreen(!isFullscreen);
         }
     };
+
+    const currentSize = settings?.interfaceSize ?? 1.0;
+    const isClamped = currentSize > maxSafeScale;
+    const effectiveRate = isClamped ? maxSafeScale : currentSize;
 
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm">
@@ -53,12 +68,15 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, settings, onSett
                      <div className="border-t border-slate-800 pt-4">
                          <div className="flex justify-between items-center mb-2">
                              <label className="text-xs text-slate-400 uppercase font-bold">Interface Size</label>
-                             <span className="text-xs text-slate-500">{Math.round((settings?.interfaceSize ?? 1.0) * 100)}%</span>
+                             <div className="text-right">
+                                <span className="text-xs text-slate-500 font-mono">{Math.round(effectiveRate * 100)}%</span>
+                                {isClamped && <span className="block text-[0.625rem] text-yellow-500">(Capped by resolution)</span>}
+                             </div>
                          </div>
                          <input 
                             type="range" 
                             min="0.75" max="1.5" step="0.05" 
-                            value={settings?.interfaceSize ?? 1.0} 
+                            value={currentSize} 
                             onChange={(e) => onSettingChange?.('interfaceSize', parseFloat(e.target.value))}
                             className="w-full accent-purple-500"
                          />

@@ -522,7 +522,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
              <div className="flex items-center gap-4 flex-1 justify-end">
                  {!isManipulator && !isGlobal && activeBot && (
                      <div onClick={handleToggleLoop} className={`group relative flex items-center gap-3 px-3 py-1.5 rounded-lg border transition-all cursor-pointer select-none ${activeBot.loop ? 'bg-indigo-900/30 border-indigo-500/50' : 'bg-slate-900 border-slate-700 hover:border-slate-600'}`}>
-                         <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Loop</div>
+                         <div className="text-[0.625rem] font-bold text-slate-400 uppercase tracking-wider">Loop</div>
                          <div className={`w-8 h-4 rounded-full relative transition-colors shadow-inner ${activeBot.loop ? 'bg-indigo-500' : 'bg-slate-700'}`}>
                              <div className={`absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-transform duration-200 ${activeBot.loop ? 'translate-x-4' : 'translate-x-0'}`}></div>
                          </div>

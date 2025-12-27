@@ -144,7 +144,7 @@ const BotTerminalDisplay: React.FC<BotTerminalProps> = ({ logs, onStep, onMount,
     }, [lines.length, currentLine, processingState.active, logs.length]);
 
     return (
-        <div className={`font-mono text-[10px] bg-black/80 rounded p-2 h-24 w-64 overflow-hidden flex flex-col border shadow-inner ${corrupted ? 'border-red-500 text-red-400' : 'border-slate-800 text-green-400'}`}>
+        <div className={`font-mono text-[0.625rem] bg-black/80 rounded p-2 h-24 w-64 overflow-hidden flex flex-col border shadow-inner ${corrupted ? 'border-red-500 text-red-400' : 'border-slate-800 text-green-400'}`}>
             <div ref={scrollContainerRef} className="flex-1 overflow-y-auto custom-scrollbar">
                 {lines.map((l, i) => <div key={`prev-${i}`} className="whitespace-nowrap opacity-60">{l}</div>)}
                 

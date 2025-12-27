@@ -86,10 +86,10 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
                              <span className="text-lg">🔥</span>
                              <span className="text-xs font-bold text-orange-400 uppercase tracking-widest">Incinerator Warning</span>
                          </div>
-                         <p className="text-[10px] text-orange-200/80 leading-tight">
+                         <p className="text-[0.625rem] text-orange-200/80 leading-tight">
                              Engine burns ALL organic and inorganic matter for fuel.
                          </p>
-                         <ul className="text-[10px] mt-2 space-y-1 text-slate-400">
+                         <ul className="text-[0.625rem] mt-2 space-y-1 text-slate-400">
                              <li><span className="text-green-400 font-bold">CARBONITE:</span> Optimized Fuel source.</li>
                              <li><span className="text-blue-400 font-bold">ICE:</span> Causes thermal shock. Drains fuel.</li>
                              <li><span className="text-yellow-400 font-bold">GOLD/ORES:</span> Destroyed instantly. Wasteful.</li>
@@ -106,7 +106,7 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
                          <div className="mt-4 pt-4 border-t border-slate-700 flex justify-between">
                             <button 
                                 onClick={() => { if (selectedStorageIndex !== null) engine.sellResourcesInCell(selectedGridType || 'buffer', selectedStorageIndex); }}
-                                className="px-3 py-1 bg-red-900/50 hover:bg-red-600 border border-red-800 rounded text-red-200 text-xs"
+                                className="px-3 py-1 bg-red-900/50 hover:bg-red-600 border border-red-800 rounded text-red-200 text-[0.625rem]"
                             >
                                 Incinerate All
                             </button>

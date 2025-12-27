@@ -23,13 +23,29 @@ const App: React.FC = () => {
       interfaceSize: engine.state.settings?.interfaceSize ?? 1.0
   });
 
-  // Apply Settings
+  // Apply Settings: Audio
   useEffect(() => {
       audioManager.setMusicVolume(settings.music);
       audioManager.setSfxVolume(settings.sfx);
       audioManager.playMusic(); 
-      document.documentElement.style.fontSize = `${16 * settings.interfaceSize}px`;
-  }, [settings]);
+  }, [settings.music, settings.sfx]);
+
+  // Apply Settings: Interface Size (Safe Scaling)
+  useEffect(() => {
+      const applyScale = () => {
+          // Safety Cap: Ensure UI fits in window height. 
+          // Baseline: 720px height supports 1.0 scale (16px base).
+          // Example: 1080p -> max 1.5x. 720p -> max 1.0x.
+          const safeMax = Math.max(0.75, window.innerHeight / 720);
+          const effectiveScale = Math.min(settings.interfaceSize, safeMax);
+          
+          document.documentElement.style.fontSize = `${16 * effectiveScale}px`;
+      };
+      
+      applyScale();
+      window.addEventListener('resize', applyScale);
+      return () => window.removeEventListener('resize', applyScale);
+  }, [settings.interfaceSize]);
 
   // Handle Global Clicks (SFX)
   useEffect(() => {

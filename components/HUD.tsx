@@ -90,7 +90,7 @@ const HUD: React.FC<HUDProps> = ({
                                     style={{ width: `${(fuel / MAX_FUEL_CAPACITY) * 100}%` }}
                                     />
                                 </div>
-                                <p className="text-[10px] text-slate-500 mt-1 select-none">
+                                <p className="text-[0.625rem] text-slate-500 mt-1 select-none">
                                     Drift Speed: {fuel > 0 ? `${driftPercent}%` : '10% (CRITICAL)'}
                                 </p>
                             </div>
@@ -100,12 +100,12 @@ const HUD: React.FC<HUDProps> = ({
                     {/* CURRENT TASKS */}
                     <div className="border-t border-slate-700">
                         <div className="flex border-b border-slate-800">
-                            <div className="flex-1 py-1 text-[10px] font-bold bg-slate-800 text-yellow-500 text-center select-none tracking-widest">
+                            <div className="flex-1 py-1 text-[0.625rem] font-bold bg-slate-800 text-yellow-500 text-center select-none tracking-widest">
                                 CURRENT TASK
                             </div>
                         </div>
                         <div className="p-3 bg-black/20">
-                            <p className={`text-[11px] font-mono leading-tight ${isTaskComplete ? 'text-emerald-400' : 'text-slate-300'}`}>
+                            <p className={`text-[0.6875rem] font-mono leading-tight ${isTaskComplete ? 'text-emerald-400' : 'text-slate-300'}`}>
                                 {isTaskComplete ? '✔ ' : '☐ '}
                                 {currentTaskText}
                             </p>
