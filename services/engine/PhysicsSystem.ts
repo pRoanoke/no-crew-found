@@ -13,27 +13,24 @@ import {
 
 export class PhysicsSystem {
     
-    static update(state: GameState, onSfx: (id: string, x: number, y: number) => void) {
+    // Shared helper for predicting resource movement
+    static getDriftMod(state: GameState): number {
         const hasFuel = state.fuel > 0;
-        
-        // Progressive Speed Logic
-        // Scales linearly from 10% capacity to 100% capacity based on fuel level.
-        // MAX_SPEED_MOD of 2.5 maintains the original "fast" feel at full fuel.
         const MAX_SPEED_MOD = 2.5;
         const fuelRatio = state.maxFuel > 0 ? state.fuel / state.maxFuel : 0;
-        
-        // At 0 fuel: 0.1 * 2.5 = 0.25 speed
-        // At 100 fuel: 1.0 * 2.5 = 2.5 speed
-        const driftMod = MAX_SPEED_MOD * (0.1 + (fuelRatio * 0.9));
+        // If out of fuel, drift is minimal (0.1 multiplier), otherwise scales 0.25x to 2.5x
+        if (!hasFuel) return 0.1;
+        return MAX_SPEED_MOD * (0.1 + (fuelRatio * 0.9));
+    }
+
+    static update(state: GameState, onSfx: (id: string, x: number, y: number) => void) {
+        const hasFuel = state.fuel > 0;
+        const driftMod = PhysicsSystem.getDriftMod(state);
+        const fuelRatio = state.maxFuel > 0 ? state.fuel / state.maxFuel : 0;
 
         // Spawn Rate Balancing
-        // Base rate: 20 ticks.
-        // Penalty: Increases with speed to prevent overwhelming the player, 
-        // but reduced from previous values to keep game active at high speeds.
         const baseSpawnRate = 20;
-        const spawnPenalty = Math.floor(fuelRatio * 15); // Max +15 ticks at full speed (was +40)
-        
-        // If out of fuel, spawn very slowly (120 ticks) to not flood the paused screen
+        const spawnPenalty = Math.floor(fuelRatio * 15);
         const spawnRate = hasFuel ? (baseSpawnRate + spawnPenalty) : 120;
         
         // Spawn particles logic

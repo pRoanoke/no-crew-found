@@ -21,8 +21,8 @@ interface GameModalsProps {
   onClose: () => void;
   onOpenModal: (type: ModalType) => void;
   onResume?: () => void;
-  volumeSettings?: { music: number; sfx: number };
-  onVolumeChange?: (type: 'music'|'sfx', val: number) => void;
+  settings?: { music: number; sfx: number; interfaceSize: number };
+  onSettingChange?: (type: 'music'|'sfx'|'interfaceSize', val: number) => void;
 }
 
 const GameModals: React.FC<GameModalsProps> = ({ 
@@ -34,8 +34,8 @@ const GameModals: React.FC<GameModalsProps> = ({
     onClose, 
     onOpenModal, 
     onResume, 
-    volumeSettings, 
-    onVolumeChange 
+    settings, 
+    onSettingChange 
 }) => {
   const [, setTick] = useState(0);
 
@@ -65,7 +65,7 @@ const GameModals: React.FC<GameModalsProps> = ({
           return <GeneratorDiagnosticModal engine={engine} onClose={onClose} />;
       
       case 'SETTINGS':
-          return <SettingsModal onClose={onClose} volumeSettings={volumeSettings} onVolumeChange={onVolumeChange} />;
+          return <SettingsModal onClose={onClose} settings={settings} onSettingChange={onSettingChange} />;
       
       case 'PAUSE_MENU':
           return <PauseMenuModal engine={engine} onClose={onClose} onResume={onResume} onOpenModal={onOpenModal} />;

@@ -67,10 +67,13 @@ export class GameStateManager {
         };
 
         // LOAD SETTINGS (Try separate file first, then legacy save)
-        let settings = { musicVolume: 0.5, sfxVolume: 0.5 };
+        let settings = { musicVolume: 0.5, sfxVolume: 0.5, interfaceSize: 1.0 };
         const rawSettings = localStorage.getItem(SETTINGS_KEY);
         if (rawSettings) {
-            try { settings = JSON.parse(rawSettings); } catch (e) { console.error("Bad settings file", e); }
+            try { 
+                const s = JSON.parse(rawSettings); 
+                settings = { ...settings, ...s };
+            } catch (e) { console.error("Bad settings file", e); }
         } else {
             // Migration: Try to read from legacy save
             const rawSave = localStorage.getItem(SAVE_KEY);
@@ -78,7 +81,7 @@ export class GameStateManager {
                 try {
                     const json = atob(rawSave);
                     const data = JSON.parse(json);
-                    if (data.settings) settings = data.settings;
+                    if (data.settings) settings = { ...settings, ...data.settings };
                 } catch(e) {}
             }
         }

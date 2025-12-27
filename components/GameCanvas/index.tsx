@@ -306,7 +306,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     <div className="bg-slate-900/90 backdrop-blur border border-slate-700 p-4 rounded-xl shadow-2xl flex items-center gap-6 animate-slide-in pointer-events-auto relative">
                         
                         {/* Bot Info / Terminal */}
-                        {(!editorUnlocked || isCorrupting) && (
+                        {(!editorUnlocked || isCorrupting || !isIntroComplete) && (
                             <div className="flex flex-col items-start border-r border-slate-700 pr-6 gap-2">
                                 <BotTerminalDisplay 
                                     logs={selectedBot.logs}

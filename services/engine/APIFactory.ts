@@ -7,6 +7,7 @@ import {
 } from '../../constants';
 import { WorldHelper } from './WorldHelper';
 import { IEngineCallbacks } from './BotSystem';
+import { PhysicsSystem } from './PhysicsSystem';
 
 export class APIFactory {
     
@@ -42,7 +43,21 @@ export class APIFactory {
                         const res = state.resources.find(r => r.id === arg.id);
                         if (res) {
                             man.targetResourceId = arg.id;
-                            man.targetPos = { x: res.pos.x, y: res.pos.y };
+                            
+                            // --- PREDICTIVE AIMING ---
+                            // Calculate where the resource will be when the arm extends
+                            const driftMod = PhysicsSystem.getDriftMod(state);
+                            const animationSpeed = state.fuel > 0 ? 1.5 : 0.5; // Matches ManipulatorSystem update logic
+                            
+                            // Peak extension is at 50% of the cooldown cycle.
+                            // cooldown ticks = maxCooldown
+                            // ticks to reach target = (maxCooldown / 2) / animationSpeed
+                            const ticksToImpact = (man.maxCooldown / 2) / animationSpeed;
+                            
+                            // Project position: x - speed * drift * ticks
+                            const predictedX = res.pos.x - (res.driftSpeed * driftMod * ticksToImpact);
+                            
+                            man.targetPos = { x: predictedX, y: res.pos.y };
                             man.cooldown = man.maxCooldown;
                             
                             const i = setInterval(() => {

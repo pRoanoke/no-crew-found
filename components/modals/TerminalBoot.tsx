@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import {SHIP_CENTER_Y} from "../../constants.ts";
 
 interface TerminalBootProps { 
     onComplete: () => void 
@@ -40,12 +41,14 @@ const TerminalBoot: React.FC<TerminalBootProps> = ({ onComplete }) => {
         let timer: ReturnType<typeof setTimeout>;
 
         if (statusState === 'TYPING') {
+            window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id: 'type-ui', cooldown: 50 } }));
             if (currText.length < target.text.length) {
                 // Typing
                 timer = setTimeout(() => {
                     setCurrText(target.text.substring(0, currText.length + 1));
                 }, 15); // Fast typing speed
             } else {
+                window.dispatchEvent(new CustomEvent('sfx-stop', { detail: { id: 'type-ui' } }));
                 // Done Typing, start spinner or move next
                 if (target.status) {
                     setStatusState('SPINNING');

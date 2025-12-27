@@ -74,14 +74,10 @@ export class ManipulatorSystem {
                 man.armPos.x = man.pos.x;
                 man.armPos.y = man.pos.y;
             }
-        } else if (man.targetResourceId && man.state === 'EXTENDING') {
-            // Tracking moving target (if logic allowed it, currently simplistic)
-            const targetRes = state.resources.find(r => r.id === man.targetResourceId);
-            if (targetRes) {
-                man.targetPos.x = targetRes.pos.x;
-                man.targetPos.y = targetRes.pos.y;
-            }
-        }
+        } 
+        
+        // Removed live target tracking block to allow predictive aiming in APIFactory to persist.
+        // If we constantly update targetPos to the resource's *current* position, the arm lags behind.
 
         // Logic Execution
         if (!man.isRunning && !state.pauseRequested && state.flags.tutorialComplete && state.flags.editorUnlocked) {

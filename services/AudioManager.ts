@@ -16,26 +16,28 @@ interface SfxConfig {
 }
 
 const SFX_CONFIG: Record<string, SfxConfig> = {
-    'manipulator-grab': { path: '/audio/manipulator.ogg', volume: 0.5 },
-    'robot-move':       { path: '/audio/bot_move.mp3', volume: 0.3 },
-    'engine-burn':      { path: '/audio/engine.mp3', volume: 0.6 },
-    'resource-destroy': { path: '/audio/resource_destroyed.mp3', volume: 0.7 },
+    'manipulator-grab': { path: '/audio/manipulator.ogg', volume: 0.4 },
+    'robot-move':       { path: '/audio/bot_move.wav', volume: 0.3 },
+    'engine-burn':      { path: '/audio/engine.mp3', volume: 0.2 },
+    'resource-destroy': { path: '/audio/resource_destroyed.mp3', volume: 0.4 },
     
     // UI Sounds
-    'ui-click':         { path: '/audio/ui_click.mp3', volume: 0.3 },
+    'ui-click':         { path: '/audio/ui_click.mp3', volume: 0.2 },
     'toast-alert':      { path: '/audio/notification.mp3', volume: 0.4 },
     'success-toast':    { path: '/audio/notification.mp3', volume: 0.6 },
-    'error-toast':      { path: '/audio/resource_destroyed.mp3', volume: 0.5 },
+    'error-toast':      { path: '/audio/error_toast.mp3', volume: 0.6 },
 
     // Lighting Sounds
-    'power-up':         { path: '/audio/notification.mp3', volume: 0.5 }, // Placeholder
-    'power-down':       { path: '/audio/resource_destroyed.mp3', volume: 0.3 }, // Placeholder
+    'power-up':         { path: '/audio/power_on.mp3', volume: 0.5 }, // Placeholder
+    'power-down':       { path: '/audio/power_off.mp3', volume: 0.5 }, // Placeholder
 
     // Placeholders for other events
     'robot-pickup':     { path: '', volume: 0.5 },
     'robot-drop':       { path: '', volume: 0.5 },
-    'door-open':        { path: '', volume: 0.6 },
-    'door-close':       { path: '', volume: 0.6 },
+    'door-open':        { path: '/audio/door.mp3', volume: 0.2 },
+    'door-close':       { path: '/audio/door_close.mp3', volume: 0.2 },
+    'task-completed':   { path: '/audio/task_completed.mp3', volume: 0.4 },
+    'type-ui':   { path: '/audio/type_ui.wav', volume: 0.4 },
 };
 
 class AudioManager {
@@ -129,6 +131,25 @@ class AudioManager {
         audio.volume = Math.max(0, Math.min(1, finalVol));
         
         audio.play().catch(() => {});
+    }
+
+
+    /**
+     * Stops all playing instances of a specific sound ID.
+     * @param id The key from SFX_CONFIG
+     */
+    public stopSfx(id: string) {
+        const config = SFX_CONFIG[id];
+        if (!config || !config.path) return;
+
+        const targetPath = this.resolvePath(config.path);
+
+        this.sfxPool.forEach(audio => {
+            if (!audio.paused && audio.src.endsWith(targetPath)) {
+                audio.pause();
+                audio.currentTime = 0;
+            }
+        });
     }
 }
 
