@@ -1,5 +1,5 @@
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, memo } from 'react';
 import { LogEntry } from '../types';
 import { resolveDocsCategory } from '../constants/documentation.content';
 
@@ -8,7 +8,8 @@ interface ConsoleProps {
   onClear: () => void;
 }
 
-const LogMessageRenderer = ({ message, type }: { message: string, type: 'info'|'error'|'system'|'user' }) => {
+// Memoized Renderer for single log lines to improve performance with large logs
+const LogMessageRenderer = memo(({ message, type }: { message: string, type: 'info'|'error'|'system'|'user' }) => {
     // Regex to split by potential identifiers (word boundaries), ensuring we capture separators
     const parts = message.split(/(\b[a-zA-Z_$][a-zA-Z0-9_$]*\b)/g);
     
@@ -38,30 +39,37 @@ const LogMessageRenderer = ({ message, type }: { message: string, type: 'info'|'
             })}
         </span>
     );
-};
+});
 
 const Console: React.FC<ConsoleProps> = ({ logs, onClear }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const shouldAutoScrollRef = useRef(true);
 
-  // Check if we should auto-scroll before update
+  // Check if we should auto-scroll on scroll events
   const handleScroll = () => {
     if (containerRef.current) {
         const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
+        // Tolerance increased to 50px to make it stickier
         const distanceFromBottom = scrollHeight - (scrollTop + clientHeight);
-        shouldAutoScrollRef.current = distanceFromBottom < 30; // 30px tolerance
+        shouldAutoScrollRef.current = distanceFromBottom < 50; 
     }
   };
 
+  // Scroll effect on logs change
   useEffect(() => {
-    if (shouldAutoScrollRef.current && endRef.current) {
-      endRef.current.scrollIntoView({ behavior: 'auto' });
+    if (shouldAutoScrollRef.current && containerRef.current) {
+        // Use timeout to allow layout to settle before scrolling
+        setTimeout(() => {
+            if (containerRef.current) {
+                containerRef.current.scrollTop = containerRef.current.scrollHeight;
+            }
+        }, 0);
     }
   }, [logs]);
 
   return (
-    <div className="flex flex-col h-48 bg-black border-t border-slate-700">
+    <div className="flex flex-col h-48 bg-black border-t border-slate-700" id="tutorial-console">
         <div className="flex justify-between items-center px-2 py-1 bg-slate-900 border-b border-slate-800">
             <span className="text-[0.625rem] text-slate-500 font-bold uppercase tracking-wider flex items-center gap-2">
                 System Log 

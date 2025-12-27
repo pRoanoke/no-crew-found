@@ -136,20 +136,7 @@ export const BROKEN_MANIPULATOR_CODE = `
 // SYSTEM ALERT: LOW POWER
 // BUFFER PROTOCOL: ACTIVE
 // TARGET: CARBONITE
-
-// Scanning nearby space debris...
-const detected = manipulator.sensor();
-
-// WARNING: TARGETING MALFUNCTION
-// The system is currently locking onto ItemType.ICE (Hazard).
-// CHANGE the target below to 'CARBONITE' to refuel!
-
-const target = detected.find(r => r.type === ItemType.ICE); 
-
-if (target) {
-   // Corrupted line detected!
-   await manipulator.gr0xb(target);
-}
+// ENABLE SENSOR TO FIND AND GRAB RESOURCES BELOW
 `.trim();
 
 export const EXPERIENCED_MANIPULATOR_CODE = `

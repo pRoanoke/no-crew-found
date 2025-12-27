@@ -145,6 +145,9 @@ export class BotSystem {
                             // Log to Bot Terminal
                             bot.logs.push(`> ${log}`);
                             if (bot.logs.length > 50) bot.logs.shift();
+
+                            // Log to Global Console
+                            callbacks.log(bot.name, log, 'user');
                         }
                     ).then(() => {
                         bot.isRunning = false;
@@ -267,22 +270,29 @@ export class BotSystem {
                     action.reject?.("Floor full");
                 } else {
                     const count = action.type === 'DROP_ONE' ? 1 : bot.holding.length;
+                    let carboniteDropped = false;
+
                     for(let i=0; i<count; i++) {
                         if (bot.holding.length > 0 && (cellInfo.cell.items.length < limit || cellInfo.type === 'engine')) {
                             const item = bot.holding.pop();
                             if (item) {
                                 cellInfo.cell.items.push(item);
-                                // Quest Check
                                 if (cellInfo.type === 'engine' && item.type === ResourceType.CARBONITE) {
-                                    if (!state.flags.carboniteDelivered) {
-                                        state.flags.carboniteDelivered = true;
-                                        cb.save();
-                                        cb.showToast("Objective Complete", "Fuel delivered.", 'mission');
-                                    }
+                                    carboniteDropped = true;
                                 }
                             }
                         }
                     }
+
+                    if (carboniteDropped) {
+                        state.manualFuelDeposited++;
+                        if (!state.flags.carboniteDelivered) {
+                            state.flags.carboniteDelivered = true;
+                            cb.showToast("Objective Complete", "Fuel delivered.", 'mission');
+                        }
+                        cb.save();
+                    }
+
                     action.resolve?.();
                 }
             }

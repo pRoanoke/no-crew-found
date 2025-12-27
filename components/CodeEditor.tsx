@@ -85,6 +85,9 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   const isGlobal = activeTab === 'global';
   const activeBot = bots.find(b => b.id === activeTab);
 
+  // Responsive Layout Check
+  const isCompact = editorWidth < 600;
+
   const getDeployedCode = (tabId: string) => {
      if (tabId === 'manipulator') return manipulatorCode;
      if (tabId === 'global') return globalCode;
@@ -479,6 +482,8 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   // Force .js extension to ensure Monaco treats files as JavaScript with full validation
   const editorPath = activeTab.endsWith('.js') ? activeTab : `${activeTab}.js`;
 
+  const btnPadding = isCompact ? 'px-4 py-2 text-xs' : 'px-10 py-3 text-base';
+
   return (
     <div className="flex flex-col h-full bg-slate-900">
         {showDocs && <DocsOverlay onClose={() => setShowDocs(false)} activeTab={activeTab} startCategory={docsCategory} showTutorialBasics={showTutorialBasics} firstBotFound={firstBotFound} />}
@@ -487,7 +492,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
         <div className="flex bg-slate-950 border-b border-slate-800 scrollbar-none items-end shrink-0">
             <button onClick={() => onTabChange('manipulator')} className={`px-4 py-3 text-xs font-bold flex items-center gap-2 border-r border-slate-800 shrink-0 transition-colors ${isManipulator ? 'bg-slate-900 text-cyan-400 border-t-2 border-t-cyan-400' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-900'}`}><span>🏗️</span> Manipulator</button>
             {firstBotFound && bots.map(bot => (
-                <div key={bot.id} className={`flex items-center border-r border-slate-800 shrink-0 transition-colors group relative ${activeTab === bot.id ? 'bg-slate-900 text-white border-t-2 border-t-space-accent' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-900'}`} style={activeTab === bot.id ? { borderTopColor: bot.color } : {}}>
+                <div key={bot.id} id={`tab-${bot.id}`} className={`flex items-center border-r border-slate-800 shrink-0 transition-colors group relative ${activeTab === bot.id ? 'bg-slate-900 text-white border-t-2 border-t-space-accent' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-900'}`} style={activeTab === bot.id ? { borderTopColor: bot.color } : {}}>
                     {editingTabId === bot.id ? (
                         <input autoFocus className="bg-slate-800 text-white text-xs px-2 py-2 m-1 w-24 rounded border border-slate-600 outline-none" value={editName} onChange={(e) => setEditName(e.target.value)} onBlur={finishRenaming} onKeyDown={(e) => e.key === 'Enter' && finishRenaming()} onClick={(e) => e.stopPropagation()}/>
                     ) : (
@@ -514,7 +519,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
              </div>
         </div>
 
-        <div className="flex-1 relative bg-slate-900 overflow-hidden">
+        <div className="flex-1 relative bg-slate-900 overflow-hidden" id="tutorial-code-editor">
              <Editor 
                 height="100%" 
                 defaultLanguage="javascript" 
@@ -530,7 +535,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
 
         {/* Bottom Action Bar (Restored) */}
         <div className="h-16 bg-slate-950 border-t border-slate-800 flex items-center justify-between px-6 shrink-0 z-20 shadow-[0_-5px_15px_rgba(0,0,0,0.3)]">
-             <div className={`flex items-center gap-4 ${editorWidth < 500 ? 'hidden' : ''}`}>
+             <div className={`flex items-center gap-4 ${isCompact ? 'hidden' : ''}`}>
                  <div className="text-xs text-slate-500 font-mono">Ln {executionLine !== undefined ? executionLine + 1 : '-'}</div>
                  <div className="h-4 w-px bg-slate-800"></div>
                  <span className={`text-xs font-bold flex items-center gap-2 ${hasUnsavedChanges ? 'text-yellow-500' : 'text-emerald-500'}`}>
@@ -539,7 +544,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                  </span>
              </div>
 
-             <div className="flex items-center gap-4 flex-1 justify-end">
+             <div className={`flex items-center flex-1 justify-end ${isCompact ? 'gap-2' : 'gap-4'}`}>
                  {!isManipulator && !isGlobal && activeBot && (
                      <>
                         <div 
@@ -551,7 +556,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                                 }`
                             }
                         >
-                            <div className="text-[0.625rem] font-bold text-slate-400 uppercase tracking-wider">Rollback</div>
+                            <div className="text-[0.625rem] font-bold text-slate-400 uppercase tracking-wider hidden sm:block">Rollback</div>
                             <div className={`w-8 h-4 rounded-full relative transition-colors shadow-inner ${botIsRollback ? 'bg-teal-500' : 'bg-slate-700'}`}>
                                 <div className={`absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-transform duration-200 ${botIsRollback ? 'translate-x-4' : 'translate-x-0'}`}></div>
                             </div>
@@ -566,7 +571,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                                 }`
                             }
                         >
-                            <div className="text-[0.625rem] font-bold text-slate-400 uppercase tracking-wider">Loop</div>
+                            <div className="text-[0.625rem] font-bold text-slate-400 uppercase tracking-wider hidden sm:block">Loop</div>
                             <div className={`w-8 h-4 rounded-full relative transition-colors shadow-inner ${botIsLooping ? 'bg-indigo-500' : 'bg-slate-700'}`}>
                                 <div className={`absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-transform duration-200 ${botIsLooping ? 'translate-x-4' : 'translate-x-0'}`}></div>
                             </div>
@@ -576,7 +581,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                  {hasUnsavedChanges && !isManipulator && !isGlobal && (
                      <button onClick={handleSave} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded border border-slate-700 transition-colors whitespace-nowrap">SAVE</button>
                  )}
-                 <button onClick={handleRun} disabled={isButtonDisabled} className={`relative overflow-hidden group px-10 py-3 rounded-md font-bold text-base tracking-widest shadow-lg transition-all duration-200 transform flex items-center gap-2 whitespace-nowrap ${isButtonDisabled ? 'opacity-70 cursor-not-allowed' : 'hover:scale-105 active:scale-95'} ${mainButtonColor}`}>
+                 <button id="tutorial-deploy-btn" onClick={handleRun} disabled={isButtonDisabled} className={`relative overflow-hidden group rounded-md font-bold tracking-widest shadow-lg transition-all duration-200 transform flex items-center gap-2 whitespace-nowrap ${btnPadding} ${isButtonDisabled ? 'opacity-70 cursor-not-allowed' : 'hover:scale-105 active:scale-95'} ${mainButtonColor}`}>
                     <span>{mainButtonText}</span>
                     {!isButtonDisabled && <div className="absolute inset-0 -translate-x-full group-hover:animate-shimmer bg-gradient-to-r from-transparent via-white/20 to-transparent z-10"></div>}
                  </button>

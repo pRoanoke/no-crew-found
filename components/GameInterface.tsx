@@ -9,6 +9,7 @@ import GameCanvas from './GameCanvas';
 import CodeEditor from './CodeEditor';
 import Console from './Console';
 import HUD from './HUD';
+import TutorialManager from './TutorialManager';
 
 // Define the subset of state provided by useGameEngine
 interface UIState {
@@ -81,7 +82,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
         const handleSfx = (e: any) => {
             const { id, x, y, maxDistance = 1200, cooldown = 50 } = e.detail;
 
-            console.log(id);
+            // console.log(id);
 
 
             const now = Date.now();
@@ -172,8 +173,16 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
         else engine.setPaused(true);
     };
 
+    // HUD Logic
+    const selectedBot = selectedBotId ? state.bots.find(b => b.id === selectedBotId) : null;
+    
+    // Always show HUD if a bot is selected and visible
+    // Modified: removed logic that hides it when automationStarted is true
+    const shouldShowHUD = selectedBot !== null;
+
     return (
         <div className="flex h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans relative">
+            <TutorialManager engine={engine} state={state} actions={actions} />
             
             {/* LEFT: CANVAS */}
             <div className="flex-1 relative h-full min-w-0 flex flex-col">
@@ -199,7 +208,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                         panOffset={panOffset}
                         onPanChange={setPanOffset}
                         selectedBotId={selectedBotId}
-                        isHUDVisible={true}
+                        isHUDVisible={shouldShowHUD}
                         editorUnlocked={state.flags.editorUnlocked}
                     />
 

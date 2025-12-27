@@ -186,7 +186,7 @@ const DocsOverlay: React.FC<DocsOverlayProps> = ({ onClose, activeTab, startCate
     );
 
     return (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in">
             <div className="w-[1000px] h-[85vh] bg-slate-900 border border-slate-700 rounded-xl shadow-2xl flex overflow-hidden relative">
                 
                 {/* Sidebar */}

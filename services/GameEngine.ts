@@ -23,6 +23,10 @@ export class GameEngine {
   private modalCallback: ((type: ModalType) => void) | null = null;
   private toastCallback: ((toast: Toast) => void) | null = null;
 
+  // Logging performance
+  private lastLogEmission: number = 0;
+  private logsDirty: boolean = false;
+
   // Stack Trace Calibration
   private static stackOffset: number = 0;
   private static isCalibrated: boolean = false;
@@ -65,9 +69,20 @@ export class GameEngine {
       ManipulatorSystem.update(this.state, cb);
       BotSystem.update(this.state, cb);
 
+      // AUTOMATIC PROGRESSION TRIGGER
+      // If fuel delivered manually (Phase 3 complete) but Automation not started (Phase 4 pending)
+      // Now requires 2 manual deliveries to trigger automation to ensure user understands the loop
+      if (this.state.manualFuelDeposited >= 2 && !this.state.flags.automationStarted && this.state.bots.length > 0) {
+          this.triggerAutomation(this.state.bots[0].id);
+      }
+
       // Persist occasionally
       if (this.state.tick % 1800 === 0) { this.saveGame(); }
-      if (this.state.tick % 10 === 0 && this.logCallback) { this.logCallback(this.state.logs); } 
+      
+      // Flush logs periodically (throttle to ~4-5 times a second instead of 60)
+      if (this.logsDirty && Date.now() - this.lastLogEmission > 200) {
+          this.flushLogs();
+      }
       
       this.handlePauseLogic();
   }
@@ -85,6 +100,8 @@ export class GameEngine {
               this.state.paused = true; 
               this.state.pauseRequested = false; 
               if (this.state.stepMode === 'STEPPING') { this.state.stepMode = 'NONE'; } 
+              // Flush any pending logs before pausing
+              this.flushLogs();
               if (this.pausedChangeCallback) this.pausedChangeCallback(true); 
           }
       }
@@ -332,7 +349,23 @@ export class GameEngine {
       const entry: LogEntry = { id: Math.random().toString(36).substr(2, 9), source, message, type, timestamp: Date.now(), count: 1 };
       const last = this.state.logs[this.state.logs.length - 1];
       if (last && last.source === source && last.message === message && last.type === type) { last.count++; last.timestamp = Date.now(); } else { this.state.logs.push(entry); if (this.state.logs.length > 100) this.state.logs.shift(); }
-      if (this.logCallback) this.logCallback(this.state.logs);
+      
+      // PERFORMANCE OPTIMIZATION:
+      // Do not call logCallback immediately. Mark as dirty.
+      // The update loop (or flushLogs) will handle broadcasting.
+      // Exception: If paused, flush immediately so manual actions appear.
+      this.logsDirty = true;
+      if (this.state.paused) {
+          this.flushLogs();
+      }
+  }
+
+  private flushLogs() {
+      if (this.logsDirty && this.logCallback) {
+          this.logCallback(this.state.logs);
+          this.logsDirty = false;
+          this.lastLogEmission = Date.now();
+      }
   }
 
   public showToast(title: string, message: string, type: 'mission'|'error'|'info') {

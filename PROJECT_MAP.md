@@ -17,7 +17,7 @@ The application is a hybrid React/Canvas application wrapped in Electron.
 - `constants.ts`: Global configuration.
 
 ### Core Services (`/services`)
-- `GameEngine.ts`: The CPU. Handles Physics, Bot logic, Persistence.
+- `GameEngine.ts`: The CPU. Handles Physics, Bot logic, Persistence. Implements log debouncing to optimize performance.
 - `CodeExecutor.ts`: Sandbox runner for user scripts.
 - `AudioManager.ts`: Singleton managing HTML5 Audio.
 
@@ -31,8 +31,13 @@ The application is a hybrid React/Canvas application wrapped in Electron.
   - `index.tsx`: Canvas Entry Point.
   - `render/`: Sub-renderers for Ship, Units, Objects, VFX.
   - `overlays/`: In-Canvas UI (Terminal, Manual Controls).
-- `CodeEditor.tsx`: Monaco Editor wrapper with Linter/Intellisense. Now supports **Rollback** toggle.
+- `CodeEditor.tsx`: Monaco Editor wrapper with Linter/Intellisense. Supports responsive layout for small widths.
+- `Console.tsx`: Log display with memoization for performance.
 - `GameModals.tsx`: Router for modal overlays.
+- `TutorialManager.tsx`: **New**. Controller logic for guided walkthroughs.
+- `TutorialOverlay.tsx`: **New**. Visual component for spotlight/tooltip steps.
+- `DocsOverlay.tsx`: Manual/Documentation.
+- `MainMenu.tsx`: Start screen.
 - `modals/`:
   - `DifficultySelectModal.tsx`: New Game choices.
   - `SystemBootModal.tsx`: Boot sequence.
@@ -42,9 +47,6 @@ The application is a hybrid React/Canvas application wrapped in Electron.
   - `GridInspectorModal.tsx`: Inspect grid contents.
   - `BotInspectorModal.tsx`: Inspect bot state/terminal.
   - `StoryModal.tsx`: Narrative events.
-- `MainMenu.tsx`: Start screen.
-- `Console.tsx`: Log display.
-- `DocsOverlay.tsx`: Manual/Documentation.
 
 ## 3. Global State & Interaction Flow
 1. **Input**: User writes code in `CodeEditor` (inside `GameInterface`).

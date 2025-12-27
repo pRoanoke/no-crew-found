@@ -91,8 +91,8 @@ export class GameStateManager {
             credits: 0, fuel: INITIAL_FUEL, maxFuel: MAX_FUEL_CAPACITY, resources: initialResources, backgroundStars: stars, particles: [], 
             bufferGrid, engineGrid, hallwayGrid, storageGrid, quartersGrid, labGrid, miningGrid, doors, 
             manipulator: { id: 'arm-01', pos: manipPos, rangeLevel: 0, speedLevel: 0, cooldown: 0, maxCooldown: 60, holding: null, targetResourceId: null, armPos: { ...manipPos }, targetPos: { ...manipPos }, state: 'IDLE', crashed: false, isRunning: false, runId: 0 }, 
-            manipulatorCode: BROKEN_MANIPULATOR_CODE, globalCode: DEFAULT_GLOBAL_CODE, bots: [initialBot], logs: [], tick: 0, stackLevel: 0, bufferStackLevel: 0, resourcesMined: 0, 
-            flags: { firstBotFound: false, storageUnlocked: false, tutorialComplete: false, showTutorialBasics: false, experiencedMode: false, editorUnlocked: false, generatorInspected: false, carboniteHarvested: false, carboniteDelivered: false, automationStarted: false, introSequenceComplete: false }, 
+            manipulatorCode: BROKEN_MANIPULATOR_CODE, globalCode: DEFAULT_GLOBAL_CODE, bots: [initialBot], logs: [], tick: 0, stackLevel: 0, bufferStackLevel: 0, resourcesMined: 0, manualFuelDeposited: 0,
+            flags: { firstBotFound: false, storageUnlocked: false, tutorialComplete: false, showTutorialBasics: false, experiencedMode: false, editorUnlocked: false, generatorInspected: false, carboniteHarvested: false, carboniteDelivered: false, automationStarted: false, introSequenceComplete: false, manipulatorTutorialSeen: false, tutorialCarboniteStepSeen: false, tutorialGrabStepSeen: false, tutorialAutomationSeen: false }, 
             fuelEvent: null, paused: false, pauseRequested: false, stepMode: 'NONE',
             settings 
         };
@@ -108,7 +108,7 @@ export class GameStateManager {
         try {
             const data = { 
                 credits: state.credits, fuel: state.fuel, stackLevel: state.stackLevel, bufferStackLevel: state.bufferStackLevel, 
-                manipulatorCode: state.manipulatorCode, globalCode: state.globalCode, fuelEvent: state.fuelEvent, resourcesMined: state.resourcesMined, flags: state.flags, 
+                manipulatorCode: state.manipulatorCode, globalCode: state.globalCode, fuelEvent: state.fuelEvent, resourcesMined: state.resourcesMined, manualFuelDeposited: state.manualFuelDeposited, flags: state.flags, 
                 manipulatorLevels: { range: state.manipulator.rangeLevel, speed: state.manipulator.speedLevel }, 
                 grids: { buffer: state.bufferGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), engine: state.engineGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), hallway: state.hallwayGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), storage: state.storageGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), quarters: state.quartersGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), lab: state.labGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), mining: state.miningGrid.map(c => ({ items: c.items, unlocked: c.unlocked })) }, 
                 resources: state.resources, 
@@ -134,6 +134,7 @@ export class GameStateManager {
             if (data.globalCode) state.globalCode = data.globalCode;
             if (data.fuelEvent) state.fuelEvent = data.fuelEvent;
             if (data.resourcesMined !== undefined) state.resourcesMined = data.resourcesMined;
+            if (data.manualFuelDeposited !== undefined) state.manualFuelDeposited = data.manualFuelDeposited;
             // if (data.settings) state.settings = data.settings; // REMOVED to prevent overwriting separated settings
             if (data.flags) Object.assign(state.flags, data.flags);
             if (data.manipulatorLevels) { state.manipulator.rangeLevel = data.manipulatorLevels.range || 0; state.manipulator.speedLevel = data.manipulatorLevels.speed || 0; state.manipulator.maxCooldown = Math.max(10, 60 - (state.manipulator.speedLevel * 10)); }

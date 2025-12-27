@@ -7,9 +7,26 @@ import { useGameEngine } from './hooks/useGameEngine';
 import { audioManager } from './services/AudioManager';
 import { Toast } from './types';
 
+// Lightweight Loading Screen to mask initialization lag
+const LoadingScreen = () => (
+    <div className="fixed inset-0 bg-slate-950 z-[9999] flex flex-col items-center justify-center cursor-wait">
+        <div className="text-emerald-500 font-mono text-2xl tracking-widest animate-pulse mb-4">INITIALIZING SYSTEM...</div>
+        <div className="w-64 h-1 bg-slate-800 rounded-full overflow-hidden">
+            <div className="h-full bg-emerald-500 animate-[loading_1.5s_ease-in-out_infinite] w-1/2 origin-left"></div>
+        </div>
+        <style>{`
+            @keyframes loading {
+                0% { transform: translateX(-150%); }
+                100% { transform: translateX(250%); }
+            }
+        `}</style>
+    </div>
+);
+
 const App: React.FC = () => {
   const { engine, state, ui, actions } = useGameEngine();
   const [gameState, setGameState] = useState<'MENU' | 'PLAYING'>('MENU');
+  const [isLoading, setIsLoading] = useState(false);
   
   // Local UI State
   const [selectedStorageIndex, setSelectedStorageIndex] = useState<number | null>(null);
@@ -33,12 +50,8 @@ const App: React.FC = () => {
   // Apply Settings: Interface Size (Safe Scaling)
   useEffect(() => {
       const applyScale = () => {
-          // Safety Cap: Ensure UI fits in window height. 
-          // Baseline: 720px height supports 1.0 scale (16px base).
-          // Example: 1080p -> max 1.5x. 720p -> max 1.0x.
           const safeMax = Math.max(0.75, window.innerHeight / 720);
           const effectiveScale = Math.min(settings.interfaceSize, safeMax);
-          
           document.documentElement.style.fontSize = `${16 * effectiveScale}px`;
       };
       
@@ -71,39 +84,84 @@ const App: React.FC = () => {
       }
   }, [ui.activeToast]);
 
+  // Handle SFX for Menu/Boot sequence (When GameInterface is NOT mounted)
+  useEffect(() => {
+      // If playing, GameInterface handles spatial audio. We only handle Menu/Boot SFX here.
+      if (gameState === 'PLAYING') return;
+
+      const lastPlayMap = new Map<string, number>();
+
+      const handleSfx = (e: any) => {
+          const { id, cooldown = 0, volume = 1.0 } = e.detail;
+          const now = Date.now();
+          const lastPlay = lastPlayMap.get(id) || 0;
+          if (now - lastPlay < cooldown) return;
+          lastPlayMap.set(id, now);
+
+          audioManager.playSfx(id, volume);
+      };
+
+      const handleSfxStop = (e: any) => {
+          audioManager.stopSfx(e.detail.id);
+      };
+
+      window.addEventListener('sfx-trigger', handleSfx);
+      window.addEventListener('sfx-stop', handleSfxStop);
+      
+      return () => {
+          window.removeEventListener('sfx-trigger', handleSfx);
+          window.removeEventListener('sfx-stop', handleSfxStop);
+      };
+  }, [gameState]);
+
+  // --- TRANSITION LOGIC ---
+  const transitionToGame = () => {
+      setIsLoading(true);
+      // Use setTimeout to release the thread and allow React to render the LoadingScreen
+      setTimeout(() => {
+          setGameState('PLAYING');
+          engine.setPaused(false);
+          
+          // Add a small buffer to ensure the heavy GameInterface (Canvas + Monaco) 
+          // has fully mounted before removing the loader.
+          setTimeout(() => {
+              setIsLoading(false);
+          }, 800); 
+      }, 50);
+  };
+
   // Handlers
   const handleNewGame = () => {
       engine.resetState();
       
-      // IMMEDIATE SYNC: Force React state to match fresh engine state
-      // This prevents 'useGameEngine' from serving stale data (like old bots) until next poll
+      // IMMEDIATE SYNC
       actions.setBots([...engine.state.bots]);
       actions.setManipulator({...engine.state.manipulator});
       actions.setCredits(engine.state.credits);
       actions.setManipulatorCode(engine.state.manipulatorCode);
-      actions.setFlags({...engine.state.flags}); // Sync flags to hide unavailable bots immediately
+      actions.setFlags({...engine.state.flags}); 
       
       setSelectedBotId(null);
       
-      // Prevent shadow start: Do NOT set PLAYING yet.
-      // We wait until the boot sequence (modals) is finished.
+      // Don't set PLAYING yet. Wait for boot sequence.
       ui.setModalType('DIFFICULTY_SELECT');
       engine.setPaused(true);
   };
 
   const handleContinue = () => {
-      setGameState('PLAYING');
       const s = engine.state;
+      
+      // Pre-select bot to ensure HUD logic works
+      if (s.bots.length > 0 && !selectedBotId) {
+          setSelectedBotId(s.bots[0].id);
+      }
+
       if (!s.flags.tutorialComplete) {
+          // If tutorial isn't done, force difficulty select logic which leads to Boot
           ui.setModalType('DIFFICULTY_SELECT');
       } else {
           engine.setPaused(true);
-      }
-      
-      // Attempt to restore selection immediately if possible, 
-      // though the useEffect below will also catch it.
-      if (s.bots.length > 0 && !selectedBotId) {
-          setSelectedBotId(s.bots[0].id);
+          transitionToGame();
       }
   };
 
@@ -117,8 +175,6 @@ const App: React.FC = () => {
   }, []);
 
   // GLOBAL AUTO-SELECT
-  // If we are in-game, have bots, and nothing is selected, select the first bot.
-  // This ensures the HUD (and Terminal animation) is always visible without clicking.
   useEffect(() => {
       if (gameState === 'PLAYING' && state.bots.length > 0 && !selectedBotId) {
           setSelectedBotId(state.bots[0].id);
@@ -155,8 +211,12 @@ const App: React.FC = () => {
       return () => window.removeEventListener('keydown', handleKeyDown);
   }, [gameState, ui.modalType, state.paused]);
 
+  // LOADING STATE
+  if (isLoading) {
+      return <LoadingScreen />;
+  }
 
-  // RENDER
+  // RENDER MENU
   if (gameState === 'MENU') {
       return (
           <>
@@ -166,30 +226,17 @@ const App: React.FC = () => {
                onSettings={() => ui.setModalType('SETTINGS')}
                hasSave={engine.hasSave()}
             />
-            <GameInterface
-              engine={engine}
-              state={state}
-              actions={actions}
-              onOpenModal={ui.setModalType}
-              onSelectStorage={(type, idx) => {
-                  setSelectedGridType(type);
-                  setSelectedStorageIndex(idx);
-                  ui.setModalType(type === 'engine' ? 'ENGINE_MANAGE' : 'BUFFER_MANAGE');
-              }}
-              onSelectBot={setSelectedBotId}
-              selectedBotId={selectedBotId}
-            />
-            {/* Display Modals (Settings, Difficulty, Boot) over the Menu */}
+            {/* Note: GameInterface removed from MENU to save resources and prevent background initiation */}
+            
             {ui.modalType !== 'NONE' && (
                 <GameModals 
                     modalType={ui.modalType}
                     engine={engine}
                     selectedStorageIndex={null}
                     onClose={() => {
-                        // CRITICAL: Only transition to Playing when System Boot finishes (clicks Proceed)
+                        // CRITICAL: Transition to Game when System Boot finishes
                         if (ui.modalType === 'SYSTEM_BOOT') {
-                             setGameState('PLAYING');
-                             engine.setPaused(false);
+                             transitionToGame();
                         }
                         ui.setModalType('NONE');
                     }}
@@ -207,6 +254,7 @@ const App: React.FC = () => {
       );
   }
 
+  // RENDER GAME
   return (
     <>
         {/* TOAST OVERLAY */}

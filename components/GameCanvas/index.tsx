@@ -280,20 +280,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
     // HUD Logic
     const selectedBot = selectedBotId ? engine.state.bots.find(b => b.id === selectedBotId) : null;
-    const isCorruptingRef = useRef(false);
-    const [isCorrupting, setIsCorrupting] = useState(false);
     
-    const shouldCorrupt = selectedBot && engine.state.flags.carboniteDelivered && !engine.state.flags.automationStarted;
-
-    useEffect(() => {
-        if (shouldCorrupt && !isCorruptingRef.current) {
-            isCorruptingRef.current = true;
-            setIsCorrupting(true);
-        }
-    }, [shouldCorrupt]);
-
-    const shouldShowHUD = isHUDVisible && selectedBot && (!engine.state.flags.automationStarted || isCorrupting);
-    const shouldShowControls = (editorUnlocked || controlsVisible) && !isCorrupting;
+    // Always keep HUD visible if a bot is selected, so Manual Controls are available even during automation
+    const shouldShowHUD = isHUDVisible && selectedBot;
+    const shouldShowControls = editorUnlocked || controlsVisible;
 
     return (
         <div ref={containerRef} className="w-full h-full relative overflow-hidden bg-slate-950">
@@ -306,18 +296,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     <div className="bg-slate-900/90 backdrop-blur border border-slate-700 p-4 rounded-xl shadow-2xl flex items-center gap-6 animate-slide-in pointer-events-auto relative">
                         
                         {/* Bot Info / Terminal */}
-                        {(!editorUnlocked || isCorrupting || !isIntroComplete) && (
+                        {(!editorUnlocked || !isIntroComplete) && (
                             <div className="flex flex-col items-start border-r border-slate-700 pr-6 gap-2">
                                 <BotTerminalDisplay 
                                     logs={selectedBot.logs}
                                     key={selectedBot.id}
-                                    instant={isAnimDone && !isCorrupting}
-                                    corrupted={isCorrupting}
-                                    onCorruptionComplete={() => {
-                                        engine.triggerAutomation(selectedBot.id);
-                                        setIsCorrupting(false);
-                                        isCorruptingRef.current = false;
-                                    }}
+                                    instant={isAnimDone}
+                                    corrupted={false}
                                     onMount={() => {
                                         // Only reset lightning if we haven't completed the intro sequence globally
                                         if (!isAnimDone && !isIntroComplete) {
