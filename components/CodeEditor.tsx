@@ -79,6 +79,11 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
 
   const editorRef = useRef<any>(null);
   const monacoRef = useRef<any>(null);
+  
+  // Ref to track activeTab across async mount to prevent stale closure issues
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+
   const decorationsRef = useRef<any[]>([]);
   const draftsRef = useRef<{ [key: string]: string }>({});
   const lintDisposerRef = useRef<null | (() => void)>(null);
@@ -101,27 +106,55 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       if (!monacoRef.current) return;
       const monaco = monacoRef.current;
       
-      // Clear previous extra libs to prevent conflicts
-      monaco.languages.typescript.javascriptDefaults.setExtraLibs([]);
-      
-      let libSource = COMMON_DTS;
-      if (tab === 'manipulator') libSource += MANIPULATOR_DTS;
-      else if (tab === 'global') libSource += COMMON_DTS;
-      else libSource += BOT_DTS;
+      const libs: { content: string; filePath?: string }[] = [];
 
-      // FIX: Use unique filename per tab context to force Monaco to refresh the environment
-      // We categorize by type (manipulator, global, bot) to ensure the correct vars are available
-      const contextType = tab === 'manipulator' ? 'manipulator' : tab === 'global' ? 'global' : 'bot';
-      const libUri = `ts:runtime/${contextType}.d.ts`;
-      
-      monaco.languages.typescript.javascriptDefaults.addExtraLib(libSource, libUri);
+      // 1. Context Specific API
+      let apiSource = COMMON_DTS;
+      let apiUri = 'ts:runtime/common.d.ts';
+
+      if (tab === 'manipulator') {
+          apiSource += MANIPULATOR_DTS;
+          apiUri = 'ts:runtime/manipulator.d.ts';
+      } else if (tab === 'global') {
+          // Global tab just gets common types
+          apiSource += COMMON_DTS; 
+          apiUri = 'ts:runtime/global.d.ts';
+      } else {
+          // Bots get Bot API
+          apiSource += BOT_DTS;
+          apiUri = 'ts:runtime/bot.d.ts';
+      }
+
+      libs.push({ content: apiSource, filePath: apiUri });
+
+      // 2. Global User Code (Shared Lib)
+      // Inject global code as a virtual file so other tabs can see its functions.
+      // We skip this if we are IN the global tab to avoid duplicate identifier errors.
+      if (tab !== 'global' && globalCode) {
+          libs.push({
+              content: globalCode,
+              filePath: 'ts:runtime/global_user_lib.js' // .js extension allows loose inference
+          });
+      }
+
+      // Atomic update of extra libs
+      monaco.languages.typescript.javascriptDefaults.setExtraLibs(libs);
   };
+
+  // Re-register types if activeTab or globalCode changes
+  // NOTE: This effect might run before monacoRef is set on initial mount, 
+  // which is why we also call registerTypes in handleEditorDidMount using the Ref.
+  useEffect(() => {
+      if (monacoRef.current) {
+          registerTypes(activeTab);
+      }
+  }, [activeTab, globalCode]);
 
   useEffect(() => {
       const draft = draftsRef.current[activeTab];
       if (draft !== undefined) setTempCode(draft);
       else setTempCode(getDeployedCode(activeTab));
-      if (monacoRef.current) registerTypes(activeTab);
+      
       setExecutionLine(undefined);
       setEditingTabId(null);
   }, [activeTab]);
@@ -347,7 +380,9 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     });
 
     // ===== YOUR EXISTING TYPES =====
-    registerTypes(activeTab);
+    // CRITICAL FIX: Use activeTabRef.current to get the actual active tab at the moment of mounting.
+    // The 'activeTab' closure variable might be stale if props changed during mount transition.
+    registerTypes(activeTabRef.current);
 
     // ===== 🔥 SETUP LINTING (RUNS ON FIRST MOUNT) =====
     lintDisposerRef.current?.();
@@ -617,5 +652,6 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                  </button>
              </div>
         </div>
-    );
+    </div>
+  );
 };

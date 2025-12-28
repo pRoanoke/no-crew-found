@@ -13,7 +13,6 @@ interface TutorialManagerProps {
 }
 
 const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, actions, activeTab, isAnimationComplete }) => {
-    
     const hasSeen = (id: string) => state.flags.seenTutorials.includes(id);
     const markSeen = (id: string) => {
         engine.markTutorialSeen(id);
@@ -168,10 +167,9 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     // Note: automationStarted is set by GameEngine when carbonite is manually delivered.
     // We check state.bots[0] existence to ensure the tab is rendered.
     const firstBot = state.bots[0];
-    if (state.flags.showTutorialBasics && 
+    if (state.flags.showTutorialBasics &&
         state.flags.automationStarted && 
-        !hasSeen('AUTOMATION_UNLOCK') && 
-        firstBot
+        !hasSeen('AUTOMATION_UNLOCK')
     ) {
         // Fallback: If for some reason activeTab is stuck, we still show this.
         const AUTO_STEPS: TutorialStep[] = [
@@ -205,13 +203,11 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     // Condition: Automation Started + Seen 'Automation Available' + NOT seen code explanation
     // CRITICAL: We also check if the user has ACTUALLY CLICKED the bot tab (activeTab === botId).
     // This prevents the tutorial from showing up while the user is still looking at the Manipulator tab.
-    
-    // We use a looser check: If activeTab is NOT manipulator and NOT global, it's likely a bot tab.
-    // This avoids issues if IDs have subtle mismatches or race conditions.
-    const isBotTabActive = activeTab !== 'manipulator' && activeTab !== 'global';
-    
-    if (state.flags.showTutorialBasics && 
-        state.flags.automationStarted && 
+
+    const botId = state.bots.length > 0 ? state.bots[0].id : null;
+    const isBotTabActive = botId && activeTab === botId;
+    if (state.flags.showTutorialBasics &&
+        state.flags.automationStarted &&
         hasSeen('AUTOMATION_UNLOCK') &&
         !hasSeen('BOT_CODE') &&
         isBotTabActive
@@ -232,27 +228,7 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
                         Use this as a guide to write a real loop using <code>for</code> loops and <code>await bot.move()</code>.
                     </span>
                 )
-            }
-        ];
-
-        return (
-            <TutorialOverlay 
-                key="bot-code"
-                steps={BOT_CODE_STEPS} 
-                onComplete={() => markSeen('BOT_CODE')}
-                onClose={() => markSeen('BOT_CODE')}
-            />
-        );
-    }
-
-    // --- SEQUENCE 6: ROLLBACK ---
-    // Condition: Seen Code Explanation + NOT seen Rollback + Bot tab active
-    if (state.flags.showTutorialBasics && 
-        hasSeen('BOT_CODE') && 
-        !hasSeen('ROLLBACK') &&
-        isBotTabActive
-    ) {
-        const ROLLBACK_STEPS: TutorialStep[] = [
+            },
             {
                 targetId: 'tutorial-rollback-btn',
                 title: 'Crash Safety',
@@ -263,27 +239,7 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
                         Enable <b>ROLLBACK</b> to make them automatically reverse their last move when they crash, preventing them from getting stuck.
                     </span>
                 )
-            }
-        ];
-
-        return (
-            <TutorialOverlay 
-                key="rollback"
-                steps={ROLLBACK_STEPS} 
-                onComplete={() => markSeen('ROLLBACK')}
-                onClose={() => markSeen('ROLLBACK')}
-            />
-        );
-    }
-
-    // --- SEQUENCE 7: LOOP ---
-    // Condition: Seen Rollback + NOT seen Loop + Bot tab active
-    if (state.flags.showTutorialBasics && 
-        hasSeen('ROLLBACK') && 
-        !hasSeen('LOOP') &&
-        isBotTabActive
-    ) {
-        const LOOP_STEPS: TutorialStep[] = [
+            },
             {
                 targetId: 'tutorial-loop-btn',
                 title: 'Infinite Loop',
@@ -299,10 +255,10 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
 
         return (
             <TutorialOverlay 
-                key="loop"
-                steps={LOOP_STEPS} 
-                onComplete={() => markSeen('LOOP')}
-                onClose={() => markSeen('LOOP')}
+                key="bot-code"
+                steps={BOT_CODE_STEPS} 
+                onComplete={() => markSeen('BOT_CODE')}
+                onClose={() => markSeen('BOT_CODE')}
             />
         );
     }
@@ -310,20 +266,19 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     // --- SEQUENCE 8: DETECT REPETITION ---
     // Condition: Seen Loop + NOT seen Repetition Warning + Bot tab active + Repetition pattern detected
     // Regex matches 3 or more consecutive identical move calls
-    const REPETITION_REGEX = /(await bot\.move\(['"][a-z]+['"]\);\s*){3,}/;
+    const REPETITION_REGEX = /(await bot\.move\(['"][a-z]+['"]\)\s*){3,}/;
     const currentBotCode = state.bots[0]?.code || '';
-    
     if (state.flags.showTutorialBasics &&
-        hasSeen('LOOP') &&
+        hasSeen('BOT_CODE') &&
         !hasSeen('TUTORIAL_REPETITION') &&
-        isBotTabActive &&
+        (isBotTabActive || activeTab === 'global') &&
         REPETITION_REGEX.test(currentBotCode)
     ) {
         const REP_STEPS: TutorialStep[] = [
             {
                 targetId: 'tab-global',
                 title: 'Optimizing Code',
-                position: 'bottom',
+                position: 'left',
                 text: (
                     <span>
                         I detect redundant movement commands. Repeating <code>await bot.move()</code> is inefficient and hard to read.<br/><br/>

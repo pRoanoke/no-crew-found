@@ -269,7 +269,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             
             const isBroken = !s.flags.tutorialComplete || s.manipulator.crashed;
             // Only show sensor if explicitly toggled AND Editor is unlocked (Phase 2+)
-            drawManipulator(ctx, s.manipulator, showSensor && editorUnlocked, !!isBroken);
+            drawManipulator(ctx, s.manipulator, showSensor && editorUnlocked && engine.state.flags.seenTutorials.includes('MANIPULATOR_INTRO'), !!isBroken);
 
             ctx.restore(); 
             reqIdRef.current = requestAnimationFrame(render);
