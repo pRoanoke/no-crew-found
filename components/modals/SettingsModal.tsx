@@ -19,8 +19,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, settings, onSett
         // Calculate max safe scale based on resolution
         const checkSafeScale = () => {
              // 720px is the baseline height for 1.0x scale
-             const calculated = Math.max(0.75, window.innerHeight / 720);
-             setMaxSafeScale(calculated);
+             const calculated = Math.max(0.75, window.innerHeight / 750);
+            setMaxSafeScale(Math.round(calculated*20)/20 - 0.05);
         };
         checkSafeScale();
         window.addEventListener('resize', checkSafeScale);
@@ -35,7 +35,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, settings, onSett
     };
 
     const currentSize = settings?.interfaceSize ?? 1.0;
-    const isClamped = currentSize > maxSafeScale;
+    const isClamped = currentSize >= maxSafeScale;
     const effectiveRate = isClamped ? maxSafeScale : currentSize;
 
     return (
@@ -75,7 +75,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, settings, onSett
                          </div>
                          <input 
                             type="range" 
-                            min="0.75" max="1.5" step="0.05" 
+                            min="0.75" max={Math.round(maxSafeScale*20)/20} step="0.05"
                             value={currentSize} 
                             onChange={(e) => onSettingChange?.('interfaceSize', parseFloat(e.target.value))}
                             className="w-full accent-purple-500"

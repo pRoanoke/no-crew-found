@@ -511,7 +511,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                 <button onClick={onBuyBot} className="px-4 py-3 text-xs font-bold text-slate-600 hover:text-white hover:bg-slate-800 transition-colors border-r border-slate-800" title="Found a new bot?">+</button>
             )}
             <div className="flex-1 border-b border-slate-800"></div>
-            <button onClick={() => onTabChange('global')} className={`px-4 py-3 text-xs font-bold flex items-center gap-2 border-l border-slate-800 shrink-0 transition-colors ${isGlobal ? 'bg-slate-900 text-purple-400 border-t-2 border-t-purple-400' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-900'}`}><span>🌍</span> Global Lib</button>
+            <button id="tab-global" onClick={() => onTabChange('global')} className={`px-4 py-3 text-xs font-bold flex items-center gap-2 border-l border-slate-800 shrink-0 transition-colors ${isGlobal ? 'bg-slate-900 text-purple-400 border-t-2 border-t-purple-400' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-900'}`}><span>🌍</span> Global Lib</button>
         </div>
 
         {/* Status Bar */}

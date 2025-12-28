@@ -321,7 +321,7 @@ export class GameEngine {
           }
 
           bot.active = false; 
-          bot.loop = true; 
+          bot.loop = false; 
           bot.runId++;
           
           this.saveGame();
