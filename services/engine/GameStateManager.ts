@@ -109,14 +109,37 @@ export class GameStateManager {
 
     public static saveGame(state: GameState) {
         try {
+            // Safer Flag Saving: Construct a pristine object to avoid reference pollution
+            const flagsToSave = {
+                firstBotFound: !!state.flags.firstBotFound,
+                storageUnlocked: !!state.flags.storageUnlocked,
+                tutorialComplete: !!state.flags.tutorialComplete,
+                showTutorialBasics: !!state.flags.showTutorialBasics,
+                experiencedMode: !!state.flags.experiencedMode,
+                editorUnlocked: !!state.flags.editorUnlocked,
+                generatorInspected: !!state.flags.generatorInspected,
+                carboniteHarvested: !!state.flags.carboniteHarvested,
+                carboniteDelivered: !!state.flags.carboniteDelivered,
+                automationStarted: !!state.flags.automationStarted,
+                introSequenceComplete: !!state.flags.introSequenceComplete,
+                seenTutorials: Array.isArray(state.flags.seenTutorials) ? [...state.flags.seenTutorials] : []
+            };
+
             const data = { 
-                credits: state.credits, fuel: state.fuel, stackLevel: state.stackLevel, bufferStackLevel: state.bufferStackLevel, 
-                manipulatorCode: state.manipulatorCode, globalCode: state.globalCode, fuelEvent: state.fuelEvent, resourcesMined: state.resourcesMined, manualFuelDeposited: state.manualFuelDeposited, flags: state.flags, 
+                credits: state.credits, 
+                fuel: state.fuel, 
+                stackLevel: state.stackLevel, 
+                bufferStackLevel: state.bufferStackLevel, 
+                manipulatorCode: state.manipulatorCode, 
+                globalCode: state.globalCode, 
+                fuelEvent: state.fuelEvent, 
+                resourcesMined: state.resourcesMined, 
+                manualFuelDeposited: state.manualFuelDeposited, 
+                flags: flagsToSave,
                 manipulatorLevels: { range: state.manipulator.rangeLevel, speed: state.manipulator.speedLevel }, 
                 grids: { buffer: state.bufferGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), engine: state.engineGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), hallway: state.hallwayGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), storage: state.storageGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), quarters: state.quartersGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), lab: state.labGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), mining: state.miningGrid.map(c => ({ items: c.items, unlocked: c.unlocked })) }, 
                 resources: state.resources, 
                 bots: state.bots.map(b => ({ id: b.id, name: b.name, color: b.color, pos: b.pos, holding: b.holding, active: b.active, loop: b.loop, code: b.code, carryLevel: b.carryLevel, rollback: b.rollback })),
-                // settings: state.settings // REMOVED from main save to separate concern
             };
             localStorage.setItem(SAVE_KEY, btoa(JSON.stringify(data)));
         } catch (e) { console.error("Save failed", e); }
@@ -140,15 +163,24 @@ export class GameStateManager {
             if (data.manualFuelDeposited !== undefined) state.manualFuelDeposited = data.manualFuelDeposited;
             
             if (data.flags) {
-                // Preserve logic flags
-                const { seenTutorials, ...legacyFlags } = data.flags;
-                Object.assign(state.flags, legacyFlags);
-                
-                // Initialize seenTutorials if exists, else migrate legacy flags
+                // MANUAL MAPPING - Avoid Object.assign to prevent prototype pollution or weird reference copying
+                state.flags.firstBotFound = !!data.flags.firstBotFound;
+                state.flags.storageUnlocked = !!data.flags.storageUnlocked;
+                state.flags.tutorialComplete = !!data.flags.tutorialComplete;
+                state.flags.showTutorialBasics = !!data.flags.showTutorialBasics;
+                state.flags.experiencedMode = !!data.flags.experiencedMode;
+                state.flags.editorUnlocked = !!data.flags.editorUnlocked;
+                state.flags.generatorInspected = !!data.flags.generatorInspected;
+                state.flags.carboniteHarvested = !!data.flags.carboniteHarvested;
+                state.flags.carboniteDelivered = !!data.flags.carboniteDelivered;
+                state.flags.automationStarted = !!data.flags.automationStarted;
+                state.flags.introSequenceComplete = !!data.flags.introSequenceComplete;
+
+                // Robust Tutorial Array Loading
                 if (Array.isArray(data.flags.seenTutorials)) {
-                    state.flags.seenTutorials = data.flags.seenTutorials;
+                    state.flags.seenTutorials = [...data.flags.seenTutorials];
                 } else {
-                    // MIGRATION: Convert old booleans to generic strings
+                    // MIGRATION: Handle legacy saves where this might be missing
                     state.flags.seenTutorials = [];
                     if (data.flags.manipulatorTutorialSeen) state.flags.seenTutorials.push('MANIPULATOR_INTRO');
                     if (data.flags.tutorialCarboniteStepSeen) state.flags.seenTutorials.push('CARBONITE_FILTER');

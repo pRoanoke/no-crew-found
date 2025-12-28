@@ -34,7 +34,7 @@ interface CodeEditorProps {
   onReady?: () => void; // Signal that Monaco is mounted and ready
 }
 
-const CodeEditor: React.FC<CodeEditorProps> = ({
+export const CodeEditor: React.FC<CodeEditorProps> = ({
   bots,
   manipulator,
   manipulatorCode,
@@ -100,13 +100,21 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   const registerTypes = (tab: string) => {
       if (!monacoRef.current) return;
       const monaco = monacoRef.current;
+      
+      // Clear previous extra libs to prevent conflicts
       monaco.languages.typescript.javascriptDefaults.setExtraLibs([]);
+      
       let libSource = COMMON_DTS;
       if (tab === 'manipulator') libSource += MANIPULATOR_DTS;
       else if (tab === 'global') libSource += COMMON_DTS;
       else libSource += BOT_DTS;
-      // Using generic filename for lib
-      monaco.languages.typescript.javascriptDefaults.addExtraLib(libSource, 'ts:filename.d.ts');
+
+      // FIX: Use unique filename per tab context to force Monaco to refresh the environment
+      // We categorize by type (manipulator, global, bot) to ensure the correct vars are available
+      const contextType = tab === 'manipulator' ? 'manipulator' : tab === 'global' ? 'global' : 'bot';
+      const libUri = `ts:runtime/${contextType}.d.ts`;
+      
+      monaco.languages.typescript.javascriptDefaults.addExtraLib(libSource, libUri);
   };
 
   useEffect(() => {
@@ -303,7 +311,8 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
         allowNonTsExtensions: true,
         checkJs: true,
         allowSyntheticDefaultImports: true,
-        lib: ['esnext', 'dom'],
+        // REMOVED 'dom' to prevent browser globals like fetch/HTMLElement from polluting autocomplete
+        lib: ['esnext'], 
         module: monaco.languages.typescript.ModuleKind.ESNext
     });
 
@@ -534,7 +543,21 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                 value={tempCode} 
                 onChange={handleEditorChange} 
                 onMount={handleEditorDidMount} 
-                options={{ minimap: { enabled: false }, fontSize: 13, fontFamily: '"JetBrains Mono", monospace', lineNumbers: 'on', scrollBeyondLastLine: false, automaticLayout: true, padding: { top: 16 }, mouseWheelZoom: true }} 
+                options={{ 
+                    minimap: { enabled: false }, 
+                    fontSize: 13, 
+                    fontFamily: '"JetBrains Mono", monospace', 
+                    lineNumbers: 'on', 
+                    scrollBeyondLastLine: false, 
+                    automaticLayout: true, 
+                    padding: { top: 16 }, 
+                    mouseWheelZoom: true,
+                    suggest: {
+                        showWords: false, // Disables simple text-based suggestions from the buffer
+                        showClasses: false,
+                        showModules: false,
+                    }
+                }} 
              />
         </div>
 
@@ -573,7 +596,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                             id="tutorial-loop-btn"
                             className={`group relative flex items-center gap-3 px-3 py-1.5 rounded-lg border transition-all select-none
                                 ${isConfigDisabled
-                                    ? 'opacity-50 cursor-not-allowed bg-slate-900 border-slate-800'
+                                    ? 'opacity-50 cursor-not-allowed bg-slate-900 border-slate-800' 
                                     : (botIsLooping ? 'bg-indigo-900/30 border-indigo-500/50 cursor-pointer' : 'bg-slate-900 border-slate-700 hover:border-slate-600 cursor-pointer')
                                 }`
                             }
@@ -594,8 +617,5 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
                  </button>
              </div>
         </div>
-    </div>
-  );
+    );
 };
-
-export default CodeEditor;

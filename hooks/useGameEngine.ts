@@ -5,7 +5,13 @@ import { GameState, LogEntry, Toast, ModalType } from '../types';
 import { MAX_FUEL_CAPACITY } from '../constants';
 
 export const useGameEngine = () => {
-    const engineRef = useRef<GameEngine>(new GameEngine());
+    // FIX: Use lazy initialization pattern. 
+    // Passing 'new GameEngine()' directly to useRef() causes the constructor to run 
+    // on every render (attaching duplicate event listeners), even if the result is discarded.
+    const engineRef = useRef<GameEngine | null>(null);
+    if (!engineRef.current) {
+        engineRef.current = new GameEngine();
+    }
     const engine = engineRef.current;
 
     // React State Mirrors (for UI rendering)

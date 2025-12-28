@@ -6,7 +6,7 @@ import { audioManager } from '../services/AudioManager';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, BUFFER_START_X, BUFFER_START_Y, CELL_SIZE } from '../constants';
 
 import GameCanvas from './GameCanvas';
-import CodeEditor from './CodeEditor';
+import { CodeEditor } from './CodeEditor';
 import Console from './Console';
 import HUD from './HUD';
 import TutorialManager from './TutorialManager';

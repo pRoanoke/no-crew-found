@@ -35,6 +35,12 @@ export class GameEngine {
     this.calibrateStack();
     this.state = GameStateManager.getInitialState();
     GameStateManager.loadGame(this.state);
+    
+    // Safety check: ensure array exists after load (double redundancy)
+    if (!Array.isArray(this.state.flags.seenTutorials)) {
+        this.state.flags.seenTutorials = [];
+    }
+
     window.addEventListener('beforeunload', () => { this.saveGame(); });
     
     // expose modal trigger for subsystems (legacy fallback, prefer callback)
@@ -133,8 +139,14 @@ export class GameEngine {
   // --- INTERACTION ---
 
   public markTutorialSeen(tutorialId: string) {
+      if (!this.state.flags.seenTutorials) {
+          this.state.flags.seenTutorials = [];
+      }
+      
       if (!this.state.flags.seenTutorials.includes(tutorialId)) {
-          this.state.flags.seenTutorials.push(tutorialId);
+          // Force a new array reference to ensure persistence and React re-renders are triggered correctly
+          this.state.flags.seenTutorials = [...this.state.flags.seenTutorials, tutorialId];
+          console.log(`[GameEngine] Tutorial marked seen: ${tutorialId}. Total seen: ${this.state.flags.seenTutorials.length}`);
           this.saveGame();
       }
   }
