@@ -28,8 +28,8 @@ const SFX_CONFIG: Record<string, SfxConfig> = {
     'error-toast':      { path: '/audio/error_toast.mp3', volume: 0.6 },
 
     // Lighting Sounds
-    'power-up':         { path: '/audio/power_on.mp3', volume: 0.5 }, // Placeholder
-    'power-down':       { path: '/audio/power_off.mp3', volume: 0.5 }, // Placeholder
+    'power-up':         { path: '/audio/power_on.mp3', volume: 0.7 }, // Placeholder
+    'power-down':       { path: '/audio/power_off.mp3', volume: 0.7 }, // Placeholder
 
     // Placeholders for other events
     'robot-pickup':     { path: '', volume: 0.5 },

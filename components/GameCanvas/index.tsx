@@ -125,7 +125,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
         if (t) {
             if (t.type === 'bot' && 'id' in t) {
-                onSelectBot(t.id);
+                onSelectBot(t.id!);
                 if (selectedBotId === t.id) onOpenInspector();
             } else if (t.type === 'manipulator') {
                 if (editorUnlocked) {
@@ -179,12 +179,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 if (lightStateRef.current === 'OFF') {
                     lightStateRef.current = 'IGNITING';
                     ignitionTimerRef.current = now + 1500;
-                    window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id: 'power-up', x: SHIP_CENTER_Y, y: SHIP_CENTER_Y } }));
+                    window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id: 'power-up' } }));
                 }
             } else {
                 if (lightStateRef.current !== 'OFF') {
                     lightStateRef.current = 'OFF';
-                    window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id: 'power-down', x: SHIP_CENTER_Y, y: SHIP_CENTER_Y } }));
+                    window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id: 'power-down' } }));
                 }
             }
 
@@ -267,7 +267,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             drawFogOverlay(ctx, unitBot, pulse, s.bufferGrid, s.flags.carboniteHarvested && !s.flags.carboniteDelivered, lightValueRef.current, isBotLightningEnabledRef.current);
             drawShipHull(ctx);
             
-            const isBroken = !s.flags.tutorialComplete || s.manipulator.crashed;
+            const isBroken = s.manipulator.crashed;
             // Only show sensor if explicitly toggled AND Editor is unlocked (Phase 2+)
             drawManipulator(ctx, s.manipulator, showSensor && editorUnlocked && engine.state.flags.seenTutorials.includes('MANIPULATOR_INTRO'), !!isBroken);
 

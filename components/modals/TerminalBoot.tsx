@@ -15,13 +15,15 @@ const TerminalBoot: React.FC<TerminalBootProps> = ({ onComplete }) => {
     
     // SEQUENCE DEFINITION
     const sequence = useRef([
-        { text: "REMOTE CONNECTION ....................", status: "OK", delay: 1000 },
-        { text: "MANUAL CONTROL ESTABILISHMENT ..........", status: "ERROR", delay: 1500 },
-        { text: "[FALLBACK] SWITCHING TO ASSISTED CONTROL", status: null, delay: 0 }, // Instant
-        { text: "ASSISTED CONTROL ESTABILISHED .........", status: "OK", delay: 800 },
-        { text: "LOADING SPACESHIP SYSTEM DATA .........", status: "OK", delay: 600 },
-        { text: "LOCATE FUNCTIONAL UNIT BOTS .........", status: "OK", delay: 800 },
-        { text: "IDENTIFY SPACESHIP CREW .....................", status: "NOT FOUND", delay: 1200 }
+        { text: "REMOTE CONNECTION ....................", status: "OK", delay: 800 },
+        { text: "MANUAL CONTROL ESTABLISHMENT ..........", status: "ERROR", delay: 1000 },
+        { text: "[FALLBACK] SWITCHING TO ASSISTED MODE .", status: null, delay: 300 },
+
+        { text: "ASSISTED MODE ESTABLISHED .............", status: "OK", delay: 600 },
+        { text: "LOADING SHIP SYSTEM DATA ..............", status: "OK", delay: 600 },
+        { text: "SCANNING FOR AVAILABLE UNITS ..........", status: "OK", delay: 700 },
+
+        { text: "SCANNING FOR CREW .....................", status: "NOT FOUND", delay: 1200 }
     ]);
 
     const skip = () => {
@@ -115,7 +117,13 @@ const TerminalBoot: React.FC<TerminalBootProps> = ({ onComplete }) => {
                 <div className="mt-8 flex justify-center animate-fade-in">
                     <button 
                         onClick={(e) => { e.stopPropagation(); onComplete(); }}
-                        className="px-8 py-3 bg-emerald-900/40 hover:bg-emerald-800/60 border border-emerald-500/50 text-emerald-300 font-bold tracking-widest uppercase transition-all"
+                        className="
+                        px-8 py-3
+                        bg-emerald-900/40 hover:bg-emerald-800/60
+                        border border-emerald-500/50
+                        text-emerald-300 font-bold tracking-widest uppercase
+                        transition-all
+                        animate-blink"
                     >
                         Proceed
                     </button>

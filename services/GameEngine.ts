@@ -144,9 +144,7 @@ export class GameEngine {
       }
       
       if (!this.state.flags.seenTutorials.includes(tutorialId)) {
-          // Force a new array reference to ensure persistence and React re-renders are triggered correctly
           this.state.flags.seenTutorials = [...this.state.flags.seenTutorials, tutorialId];
-          console.log(`[GameEngine] Tutorial marked seen: ${tutorialId}. Total seen: ${this.state.flags.seenTutorials.length}`);
           this.saveGame();
       }
   }
@@ -156,7 +154,6 @@ export class GameEngine {
           this.state.flags.generatorInspected = true;
           this.state.flags.editorUnlocked = true;
           this.saveGame();
-          this.showToast("System Unlock", "Terminal Access Granted.", 'mission');
           if (this.creditsCallback) this.creditsCallback(this.state.credits);
       }
   }

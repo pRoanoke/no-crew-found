@@ -103,9 +103,6 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
         const handleSfx = (e: any) => {
             const { id, x, y, maxDistance = 1200, cooldown = 50 } = e.detail;
 
-            // console.log(id);
-
-
             const now = Date.now();
             const lastPlay = lastPlayMap.get(id) || 0;
             if (now - lastPlay < cooldown) return; // Skip if within cooldown

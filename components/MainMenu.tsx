@@ -200,8 +200,8 @@ const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onContinue, onSettings, 
                    </button>
                )}
                
-               <div className="mt-8 text-[0.625rem] text-slate-600 font-mono">
-                 v0.0.1a &bull; SYSTEM READY
+               <div className="mt-8 text-[0.625rem] text-slate-500 font-mono">
+                   v0.0.3a &bull; SYSTEM READY
                </div>
             </div>
         )}

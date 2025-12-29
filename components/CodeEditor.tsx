@@ -401,8 +401,8 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
 
   const handleSave = () => {
       // Double-check real errors synchronously to avoid race conditions with state
-      if (hasErrors || hasErrorsSync()) return; 
-      
+      if (hasErrors || hasErrorsSync()) return;
+
       if (isManipulator) {
           onUpdateManipulator(tempCode);
           draftsRef.current['manipulator_dirty'] = '';
@@ -564,7 +564,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                  {hasErrors && <span className="text-red-400 text-xs font-bold flex items-center gap-2 px-2"><span className="animate-pulse">●</span> SYNTAX ERRORS DETECTED</span>}
              </div>
              <div className="flex items-center gap-2">
-                 <button onClick={onOpenAcademy} className="px-3 py-1 text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded flex items-center gap-2"><span>📚</span> MANUAL</button>
+                 <button id="manual-open-btn" onClick={onOpenAcademy} className="px-3 py-1 text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded flex items-center gap-2"><span>📚</span> MANUAL</button>
              </div>
         </div>
 
@@ -642,9 +642,6 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                             </div>
                         </div>
                      </>
-                 )}
-                 {hasUnsavedChanges && !isManipulator && !isGlobal && (
-                     <button onClick={handleSave} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded border border-slate-700 transition-colors whitespace-nowrap">SAVE</button>
                  )}
                  <button id="tutorial-deploy-btn" onClick={handleRun} disabled={isButtonDisabled} className={`relative overflow-hidden group rounded-md font-bold tracking-widest shadow-lg transition-all duration-200 transform flex items-center gap-2 whitespace-nowrap ${btnPadding} ${isButtonDisabled ? 'opacity-70 cursor-not-allowed' : 'hover:scale-105 active:scale-95'} ${mainButtonColor}`}>
                     <span>{mainButtonText}</span>

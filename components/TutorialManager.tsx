@@ -325,7 +325,7 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
                         This function will move the bot <b>N</b> times in a given direction.
                     </span>
                 )
-            }
+            },
         ];
 
         return (
