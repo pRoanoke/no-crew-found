@@ -84,7 +84,7 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     }
 
     // --- SEQUENCE 2: CARBONITE FILTER ---
-    // Condition: Step 1 SEEN + code contains sensor() + Step 2 NOT seen
+    // Condition: Step 2 SEEN + code contains sensor() + Step 2 NOT seen
     if (state.flags.showTutorialBasics && 
         hasSeen('MANIPULATOR_INTRO') && 
         !hasSeen('CARBONITE_FILTER') &&
@@ -163,15 +163,11 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     }
 
     // --- SEQUENCE 4: AUTOMATION UNLOCKED ---
-    // Condition: Automation Started + NOT seen automation tutorial
-    // Note: automationStarted is set by GameEngine when carbonite is manually delivered.
-    // We check state.bots[0] existence to ensure the tab is rendered.
     const firstBot = state.bots[0];
     if (state.flags.showTutorialBasics &&
         state.flags.automationStarted && 
         !hasSeen('AUTOMATION_UNLOCK')
     ) {
-        // Fallback: If for some reason activeTab is stuck, we still show this.
         const AUTO_STEPS: TutorialStep[] = [
             {
                 targetId: `tab-${firstBot.id}`, // Dynamic ID based on bot
@@ -200,10 +196,6 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     }
 
     // --- SEQUENCE 5: BOT CODE EXPLANATION ---
-    // Condition: Automation Started + Seen 'Automation Available' + NOT seen code explanation
-    // CRITICAL: We also check if the user has ACTUALLY CLICKED the bot tab (activeTab === botId).
-    // This prevents the tutorial from showing up while the user is still looking at the Manipulator tab.
-
     const botId = state.bots.length > 0 ? state.bots[0].id : null;
     const isBotTabActive = botId && activeTab === botId;
     if (state.flags.showTutorialBasics &&
@@ -264,8 +256,6 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     }
 
     // --- SEQUENCE 8: DETECT REPETITION ---
-    // Condition: Seen Loop + NOT seen Repetition Warning + Bot tab active + Repetition pattern detected
-    // Regex matches 3 or more consecutive identical move calls
     const REPETITION_REGEX = /(await bot\.move\(['"][a-z]+['"]\)\s*){3,}/;
     const currentBotCode = state.bots[0]?.code || '';
     if (state.flags.showTutorialBasics &&
@@ -300,7 +290,6 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     }
 
     // --- SEQUENCE 9: GLOBAL LIB EXPLANATION ---
-    // Condition: Seen Repetition Warning + Global Tab Active + NOT seen Global Lib Tutorial
     if (state.flags.showTutorialBasics &&
         hasSeen('TUTORIAL_REPETITION') &&
         !hasSeen('TUTORIAL_GLOBAL_LIB') &&
@@ -339,7 +328,6 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     }
 
     // --- SEQUENCE 10: HELPER USAGE ---
-    // Condition: Global Lib seen + Helper function detected in Global Code + Usage not seen
     const hasHelper = state.globalCode.includes('async function moveTimes') || state.globalCode.includes('const moveTimes');
     
     if (state.flags.showTutorialBasics &&
@@ -372,6 +360,44 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
                 steps={USAGE_STEPS} 
                 onComplete={() => markSeen('TUTORIAL_HELPER_USAGE')}
                 onClose={() => markSeen('TUTORIAL_HELPER_USAGE')}
+            />
+        );
+    }
+
+    // --- SEQUENCE 11: EXPANSION DISCOVERY (New Bot + Chest) ---
+    // Condition: Storage Unlocked + Not found + Not seen tutorial
+    if (state.flags.storageUnlocked && !state.flags.manuscriptFound && !hasSeen('TUTORIAL_MANUSCRIPT_HINT')) {
+        const MANUSCRIPT_STEPS: TutorialStep[] = [
+            {
+                targetId: 'game-canvas-container', // Main Canvas Area
+                title: 'New Unit Detected',
+                position: 'right',
+                text: (
+                    <span>
+                        Sensors have detected a dormant unit in the <b>Mining Sector</b> (Bottom Left).<br/><br/>
+                        Since Unit-Alpha is occupied with fueling, you should program this new unit for construction or expansion tasks.
+                    </span>
+                )
+            },
+            {
+                targetId: 'game-canvas-container', // Main Canvas Area
+                title: 'Secure Cache Detected',
+                position: 'right',
+                text: (
+                    <span>
+                        Also detected: A <b>Secure Cache</b> in the newly opened <b>Quarters Sector</b> (Top Left).<br/><br/>
+                        Program a bot to travel there and <b>TAKE</b> the object to decrypt its contents and unlock new blueprints.
+                    </span>
+                )
+            }
+        ];
+
+        return (
+             <TutorialOverlay 
+                key="manuscript-hint"
+                steps={MANUSCRIPT_STEPS} 
+                onComplete={() => markSeen('TUTORIAL_MANUSCRIPT_HINT')}
+                onClose={() => markSeen('TUTORIAL_MANUSCRIPT_HINT')}
             />
         );
     }

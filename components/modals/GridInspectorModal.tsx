@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { GameEngine } from '../../services/GameEngine';
-import { ModalType } from '../../types';
+import { ModalType, ResourceType } from '../../types';
 import { BUFFER_UPGRADE_COSTS } from '../../constants';
 
 interface GridInspectorModalProps {
@@ -38,6 +38,7 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
 
     const cell = selectedStorageIndex !== null ? grid[selectedStorageIndex] : null;
     const hasItems = cell && cell.items.length > 0;
+    const items = cell ? cell.items : [];
     
     const isBuffer = modalType === 'BUFFER_MANAGE' || selectedGridType === 'buffer';
     let upgradeButton = null;
@@ -73,6 +74,25 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
           summary[item.type] = (summary[item.type] || 0) + 1;
         });
         return { counts: Object.entries(summary).map(([type, count]) => `${count}x ${type}`) };
+    };
+
+    // Manuscript Logic
+    const isConstructibleZone = ['quarters', 'lab', 'mining'].includes(selectedGridType || '');
+    const hasManuscript = engine.state.flags.manuscriptFound;
+
+    // Construction Logic
+    const ironCount = items.filter(i => i.type === ResourceType.IRON).length;
+    const carbCount = items.filter(i => i.type === ResourceType.CARBONITE).length;
+    const ingotCount = items.filter(i => i.type === ResourceType.IRON_INGOT).length;
+
+    const canBuildSmelter = ironCount >= 5 && carbCount >= 2;
+    const canBuildAssembler = ingotCount >= 5;
+
+    const handleConstruct = (type: 'SMELTERY' | 'ASSEMBLER') => {
+        if (selectedStorageIndex !== null && selectedGridType) {
+            engine.constructBuilding(selectedGridType, selectedStorageIndex, type);
+            onClose(); // Close to refresh/re-open with building modal if needed (handled by GameModals re-render potentially or user click again)
+        }
     };
 
     return (
@@ -117,6 +137,58 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
                  )}
                  
                  {upgradeButton}
+                 
+                 {/* Construction Section */}
+                 {isConstructibleZone && (
+                     <div className={`mt-4 pt-4 border-t border-slate-700 ${!hasManuscript ? 'opacity-50' : ''}`}>
+                         <div className="flex justify-between items-center mb-2">
+                            <span className="text-xs font-bold uppercase tracking-widest text-slate-400">Construction Protocols</span>
+                            {!hasManuscript && <span className="text-[10px] text-red-500 font-mono">ENCRYPTED</span>}
+                         </div>
+                         
+                         {hasManuscript ? (
+                             <div className="space-y-3">
+                                 {/* Smelter */}
+                                 <button 
+                                    onClick={() => handleConstruct('SMELTERY')}
+                                    disabled={!canBuildSmelter}
+                                    className={`w-full p-3 rounded border text-left group transition-all relative overflow-hidden ${canBuildSmelter ? 'bg-orange-900/30 border-orange-600/50 hover:bg-orange-900/50 hover:border-orange-500' : 'bg-slate-800/50 border-slate-700 opacity-70 cursor-not-allowed'}`}
+                                 >
+                                     <div className="flex justify-between items-start mb-1">
+                                         <span className={`font-bold text-sm ${canBuildSmelter ? 'text-orange-400' : 'text-slate-500'}`}>SMELTERY</span>
+                                         {canBuildSmelter && <span className="text-[10px] bg-orange-600 text-white px-1.5 py-0.5 rounded font-bold">READY</span>}
+                                     </div>
+                                     <div className="text-[10px] text-slate-400 mb-1">Costs: 5 Iron, 2 Carbonite</div>
+                                     <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden flex">
+                                         <div className="bg-slate-400 h-full" style={{width: `${Math.min(100, (ironCount/5)*100)}%`}}></div>
+                                         <div className="bg-black h-full w-px"></div>
+                                         <div className="bg-slate-900 h-full" style={{width: `${Math.min(100, (carbCount/2)*100)}%`}}></div>
+                                     </div>
+                                 </button>
+
+                                 {/* Assembler */}
+                                 <button 
+                                    onClick={() => handleConstruct('ASSEMBLER')}
+                                    disabled={!canBuildAssembler}
+                                    className={`w-full p-3 rounded border text-left group transition-all relative overflow-hidden ${canBuildAssembler ? 'bg-blue-900/30 border-blue-600/50 hover:bg-blue-900/50 hover:border-blue-500' : 'bg-slate-800/50 border-slate-700 opacity-70 cursor-not-allowed'}`}
+                                 >
+                                     <div className="flex justify-between items-start mb-1">
+                                         <span className={`font-bold text-sm ${canBuildAssembler ? 'text-blue-400' : 'text-slate-500'}`}>ASSEMBLER</span>
+                                         {canBuildAssembler && <span className="text-[10px] bg-blue-600 text-white px-1.5 py-0.5 rounded font-bold">READY</span>}
+                                     </div>
+                                     <div className="text-[10px] text-slate-400 mb-1">Costs: 5 Iron Ingots</div>
+                                     <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden">
+                                         <div className="bg-slate-300 h-full" style={{width: `${Math.min(100, (ingotCount/5)*100)}%`}}></div>
+                                     </div>
+                                 </button>
+                             </div>
+                         ) : (
+                             <div className="bg-slate-800/50 p-2 rounded text-[10px] text-slate-600 text-center border border-slate-800 border-dashed">
+                                 Requires Manuscript
+                             </div>
+                         )}
+                     </div>
+                 )}
                  
                  <button onClick={onClose} className="w-full py-2 bg-slate-800 hover:bg-slate-700 rounded text-slate-300 mt-4">Close</button>
              </div>

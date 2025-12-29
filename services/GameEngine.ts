@@ -1,10 +1,11 @@
 
-import { GameState, LogEntry, ModalType, Toast } from '../types';
+import { GameState, LogEntry, ModalType, Toast, ResourceType, Bot } from '../types';
 import { 
     MANIPULATOR_UPGRADE_COSTS, BUFFER_UPGRADE_COSTS, BOT_UPGRADE_COSTS, 
     BASE_BUFFER_STACK, BUFFER_STACK_INC, BASE_BOT_CAPACITY, BOT_CAPACITY_INC,
     AUTOMATION_READY_CODE_RECRUIT, AUTOMATION_READY_CODE_EXP,
-    DEFAULT_BOT_CODE_RECRUIT, DEFAULT_BOT_CODE_EXP
+    DEFAULT_BOT_CODE_RECRUIT, DEFAULT_BOT_CODE_EXP,
+    DEFAULT_MANIPULATOR_CODE
 } from '../constants';
 
 import { GameStateManager } from './engine/GameStateManager';
@@ -247,12 +248,61 @@ export class GameEngine {
   public sellResourcesInCell(type: any, index: number) {
       let grid = this.state.bufferGrid;
       if (type === 'engine') grid = this.state.engineGrid;
-      // ... others omitted for brevity, simple logic
       const cell = grid[index];
       if (cell && cell.items.length > 0) {
           cell.items = [];
           this.log('System', 'Incinerated.');
           this.saveGame();
+      }
+  }
+
+  public constructBuilding(gridType: string, index: number, buildingType: 'SMELTERY' | 'ASSEMBLER') {
+      let grid = this.state.storageGrid;
+      if (gridType === 'quarters') grid = this.state.quartersGrid;
+      if (gridType === 'lab') grid = this.state.labGrid;
+      if (gridType === 'mining') grid = this.state.miningGrid;
+
+      const cell = grid[index];
+      if (!cell || cell.building) return;
+
+      // RECIPE CHECK
+      // Smeltery: 5 Iron + 2 Carbonite
+      // Assembler: 5 Iron Ingots
+      
+      const items = [...cell.items];
+      
+      if (buildingType === 'SMELTERY') {
+          const ironCount = items.filter(i => i.type === ResourceType.IRON).length;
+          const carbCount = items.filter(i => i.type === ResourceType.CARBONITE).length;
+          
+          if (ironCount >= 5 && carbCount >= 2) {
+              // Consume materials
+              let remIron = 5;
+              let remCarb = 2;
+              cell.items = cell.items.filter(i => {
+                  if (i.type === ResourceType.IRON && remIron > 0) { remIron--; return false; }
+                  if (i.type === ResourceType.CARBONITE && remCarb > 0) { remCarb--; return false; }
+                  return true;
+              });
+              
+              cell.building = { type: 'SMELTERY', status: 'IDLE', inventory: [], output: [], progress: 0 };
+              this.log('Construction', 'Smeltery Built', 'system');
+              this.saveGame();
+          }
+      } else if (buildingType === 'ASSEMBLER') {
+          const ingotCount = items.filter(i => i.type === ResourceType.IRON_INGOT).length;
+          
+          if (ingotCount >= 5) {
+              let remIngots = 5;
+              cell.items = cell.items.filter(i => {
+                  if (i.type === ResourceType.IRON_INGOT && remIngots > 0) { remIngots--; return false; }
+                  return true;
+              });
+              
+              cell.building = { type: 'ASSEMBLER', status: 'IDLE', inventory: [], output: [], progress: 0 };
+              this.log('Construction', 'Assembler Built', 'system');
+              this.saveGame();
+          }
       }
   }
 
@@ -347,6 +397,55 @@ export class GameEngine {
       }
       this.state.flags.experiencedMode = exp;
       this.state.flags.showTutorialBasics = !exp;
+
+      if (exp) {
+          // --- EXPERIENCED START SETUP ---
+          // Full Fuel
+          this.state.fuel = this.state.maxFuel;
+          
+          // Unlock Progression
+          this.state.flags.editorUnlocked = true;
+          this.state.flags.generatorInspected = true;
+          this.state.flags.carboniteHarvested = true;
+          this.state.flags.carboniteDelivered = true;
+          this.state.flags.firstBotFound = true;
+          this.state.flags.automationStarted = true;
+          this.state.flags.storageUnlocked = true;
+          this.state.flags.introSequenceComplete = true; // Skip Terminal Sequence
+          
+          // Working Manipulator
+          this.state.manipulatorCode = DEFAULT_MANIPULATOR_CODE;
+          this.state.manipulator.runId++; 
+
+          // Open Storage Bays
+          const unlock = (g: any[]) => g.forEach(c => c.unlocked = true);
+          unlock(this.state.storageGrid);
+          unlock(this.state.quartersGrid);
+          unlock(this.state.labGrid);
+          unlock(this.state.miningGrid);
+
+          // 1. Spawn Unit-Beta (Same as RoomSystem unlock logic)
+          const miningSpawn = this.state.miningGrid[5];
+          if (miningSpawn && !this.state.bots.some(b => b.id === 'bot-beta')) {
+                const newBot: Bot = { 
+                    id: `bot-beta`, name: `Unit-Beta`, color: '#3b82f6', 
+                    pos: { x: miningSpawn.x, y: miningSpawn.y }, 
+                    targetPos: null, currentVelocity: { x: 0, y: 0 }, actionQueue: [], currentAction: null, 
+                    holding: [], speed: 2.0, efficiency: 1, active: false, loop: false, triggerOnce: false, 
+                    code: DEFAULT_BOT_CODE_RECRUIT, logs: [], lastExecutionTime: 0, crashed: false, 
+                    carryLevel: 0, failureCount: 0, runId: 0, isRunning: false,
+                    rollback: false, rollbackActive: false, moveHistory: []
+                };
+                this.state.bots.push(newBot);
+          }
+
+          // 2. Spawn Manuscript Chest (Quarters [0] => Index 0)
+          const targetCell = this.state.quartersGrid[0];
+          if (targetCell && !targetCell.items.some(i => i.type === ResourceType.CHEST) && !this.state.flags.manuscriptFound) {
+                targetCell.items.push({ type: ResourceType.CHEST, value: 0, id: 'manuscript-chest' });
+          }
+      }
+
       this.saveGame();
   }
   public completeTutorial() { this.state.flags.tutorialComplete = true; this.saveGame(); }

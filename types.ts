@@ -6,6 +6,9 @@ export enum ResourceType {
   TRASH = 'TRASH',
   COPPER = 'COPPER',
   CARBONITE = 'CARBONITE',
+  CHEST = 'CHEST',
+  IRON_INGOT = 'IRON_INGOT',
+  GEAR = 'GEAR',
 }
 
 export interface Vector2 {
@@ -26,14 +29,24 @@ export interface Resource extends GameEntity {
 }
 
 export interface Item {
+  id: string;
   type: ResourceType;
   value: number;
+}
+
+export interface Building {
+    type: 'SMELTERY' | 'ASSEMBLER';
+    status: 'IDLE' | 'PROCESSING' | 'DONE';
+    inventory: Item[];
+    output: Item[];
+    progress: number;
 }
 
 export interface GridCell {
   x: number;
   y: number;
   items: Item[]; // Stack of items
+  building?: Building;
   unlocked: boolean;
 }
 
@@ -200,6 +213,7 @@ export interface GameState {
     // Logic Flags (Keep explicit as they trigger mechanics)
     firstBotFound: boolean;
     storageUnlocked: boolean; // Quest Step 2 (Requires Fuel)
+    manuscriptFound: boolean; // Quest Step 3 (Requires interaction with chest)
     tutorialComplete: boolean; 
     showTutorialBasics: boolean; // "New Recruit" mode
     experiencedMode: boolean; // Affects default bot code
@@ -222,4 +236,4 @@ export interface GameState {
   stepMode: 'NONE' | 'PRIMING' | 'STEPPING'; // Debug stepping
 }
 
-export type ModalType = 'NONE' | 'SETTINGS' | 'PAUSE_MENU' | 'WELCOME' | 'MANIPULATOR_UPGRADE' | 'ENGINE_MANAGE' | 'BUFFER_MANAGE' | 'STORAGE_MANAGE' | 'BOT_INSPECT' | 'DISCOVERY' | 'CORRIDOR_REACHED' | 'STORAGE_UNLOCKED' | 'DIFFICULTY_SELECT' | 'SYSTEM_BOOT' | 'GENERATOR_DIAGNOSTIC';
+export type ModalType = 'NONE' | 'SETTINGS' | 'PAUSE_MENU' | 'WELCOME' | 'MANIPULATOR_UPGRADE' | 'ENGINE_MANAGE' | 'BUFFER_MANAGE' | 'STORAGE_MANAGE' | 'BOT_INSPECT' | 'DISCOVERY' | 'CORRIDOR_REACHED' | 'STORAGE_UNLOCKED' | 'DIFFICULTY_SELECT' | 'SYSTEM_BOOT' | 'GENERATOR_DIAGNOSTIC' | 'MANUSCRIPT_DISCOVERY';

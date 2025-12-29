@@ -80,7 +80,7 @@ export class BotSystem {
 
             // 1. Handle Animation
             if (bot.currentAction) {
-                BotSystem.processActionFrame(bot, callbacks);
+                BotSystem.processActionFrame(state, bot, callbacks);
                 return;
             }
 
@@ -206,7 +206,7 @@ export class BotSystem {
         }
     }
 
-    private static processActionFrame(bot: Bot, cb: IEngineCallbacks) {
+    private static processActionFrame(state: GameState, bot: Bot, cb: IEngineCallbacks) {
         const action = bot.currentAction;
         if (!action) return;
 
@@ -223,14 +223,14 @@ export class BotSystem {
                     bot.pos.y = bot.targetPos.y;
                     bot.currentVelocity = {x:0, y:0};
                     bot.targetPos = null;
-                    BotSystem.finishAction(null as any, bot, cb);
+                    BotSystem.finishAction(state, bot, cb);
                 }
             }
         } else if (action.remainingTime !== undefined) {
              // Handle delays (Wait, Take, Drop) in the loop
              action.remainingTime -= 16.66; // Approx 1 frame at 60fps
              if (action.remainingTime <= 0) {
-                 BotSystem.finishAction(null as any, bot, cb);
+                 BotSystem.finishAction(state, bot, cb);
              }
         }
     }
@@ -244,19 +244,66 @@ export class BotSystem {
             const cellInfo = WorldHelper.getCellAt(state, bot.pos.x, bot.pos.y);
             const cap = BASE_BOT_CAPACITY + (bot.carryLevel || 0) * BOT_CAPACITY_INC;
             
+            // BUILDING OUTPUT LOGIC
+            // If on a building, prioritize taking from output buffer first
+            if (cellInfo && cellInfo.cell.building && cellInfo.cell.building.output.length > 0) {
+                if (bot.holding.length >= cap) {
+                    action.reject?.("Inventory full");
+                } else {
+                    const item = cellInfo.cell.building.output.shift();
+                    if (item) bot.holding.push(item);
+                    action.resolve?.();
+                }
+                bot.currentAction = null;
+                bot.currentLine = undefined;
+                return; // Early exit
+            }
+
             if (!cellInfo || cellInfo.cell.items.length === 0) {
                 action.reject?.("Nothing to take");
-            } else if (bot.holding.length >= cap) {
-                action.reject?.("Inventory full");
             } else {
-                const count = action.type === 'TAKE_ONE' ? 1 : cap - bot.holding.length;
-                for(let i=0; i<count; i++) {
-                    if (cellInfo.cell.items.length > 0 && bot.holding.length < cap) {
-                        const item = cellInfo.cell.items.pop();
-                        if(item) bot.holding.push(item);
-                    }
+                // SPECIAL CHEST HANDLING
+                const chestIndex = cellInfo.cell.items.findIndex(i => i.type === ResourceType.CHEST);
+                if (chestIndex !== -1) {
+                    // Consume the chest (remove from grid)
+                    cellInfo.cell.items.splice(chestIndex, 1);
+                    state.flags.manuscriptFound = true;
+                    cb.triggerModal('MANUSCRIPT_DISCOVERY');
+                    cb.log(bot.name, 'Encrypted Cache Retrieved', 'system');
+                    cb.save();
+                    action.resolve?.();
+                    bot.currentAction = null;
+                    bot.currentLine = undefined;
+                    return; // EXIT EARLY
                 }
-                action.resolve?.();
+                
+                // Standard TAKE logic
+                if (bot.holding.length >= cap) {
+                    action.reject?.("Inventory full");
+                } else {
+                    if (action.type === 'TAKE_ONE') {
+                        // Use payload as index if number
+                        const targetIndex = typeof action.payload === 'number' ? action.payload : -1;
+                        if (targetIndex >= 0 && targetIndex < cellInfo.cell.items.length) {
+                            const [item] = cellInfo.cell.items.splice(targetIndex, 1);
+                            if (item) bot.holding.push(item);
+                        } else {
+                            // Default: Take last
+                            const item = cellInfo.cell.items.pop();
+                            if(item) bot.holding.push(item);
+                        }
+                    } else {
+                        // TAKE ALL
+                        const count = cap - bot.holding.length;
+                        for(let i=0; i<count; i++) {
+                            if (cellInfo.cell.items.length > 0 && bot.holding.length < cap) {
+                                const item = cellInfo.cell.items.pop();
+                                if(item) bot.holding.push(item);
+                            }
+                        }
+                    }
+                    action.resolve?.();
+                }
             }
         } 
         else if (action.type === 'DROP' || action.type === 'DROP_ONE') {

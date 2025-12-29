@@ -42,7 +42,7 @@ export const drawFlashes = (ctx: CanvasRenderingContext2D, flashes: any[]) => {
     }
 };
 
-export const drawFogOverlay = (ctx: CanvasRenderingContext2D, bot: Bot | null, pulse: number, bufferGrid: GridCell[], showCarbonite: boolean, lightValue: number, isLightningEnabled: boolean) => {
+export const drawFogOverlay = (ctx: CanvasRenderingContext2D, bots: Bot[], pulse: number, bufferGrid: GridCell[], showCarbonite: boolean, lightValue: number, isLightningEnabled: boolean) => {
     ctx.save();
     // Clip to interior
     defineShipPath(ctx);
@@ -50,12 +50,16 @@ export const drawFogOverlay = (ctx: CanvasRenderingContext2D, bot: Bot | null, p
 
     const lights: {x: number, y: number, r: number}[] = [];
 
-    // 1. Bot Light (If active/intro done)
-    if (bot && isLightningEnabled) {
-        lights.push({
-            x: bot.pos.x,
-            y: bot.pos.y,
-            r: CELL_SIZE * 1.7
+    // 1. Bot Lights (Iterate all bots)
+    if (isLightningEnabled) {
+        bots.forEach(bot => {
+            if (bot.active || bot.id === 'bot-alpha' || bot.id === 'bot-beta') {
+                lights.push({
+                    x: bot.pos.x,
+                    y: bot.pos.y,
+                    r: CELL_SIZE * 1.7
+                });
+            }
         });
     }
 

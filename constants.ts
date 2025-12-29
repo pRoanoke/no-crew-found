@@ -83,6 +83,9 @@ export const RESOURCE_COLORS: Record<ResourceType, string> = {
   [ResourceType.TRASH]: '#475569', // Slate 600
   [ResourceType.COPPER]: '#d97706', // Amber 600
   [ResourceType.CARBONITE]: '#262626', // Neutral 800 (Dark Carbon)
+  [ResourceType.CHEST]: '#a16207', // Yellow 700 (Wood/Goldish)
+  [ResourceType.IRON_INGOT]: '#cbd5e1', // Slate 300 (Refined)
+  [ResourceType.GEAR]: '#60a5fa', // Blue 400 (Tech)
 };
 
 export const RESOURCE_VALUES: Record<ResourceType, number> = {
@@ -92,6 +95,9 @@ export const RESOURCE_VALUES: Record<ResourceType, number> = {
   [ResourceType.TRASH]: 1,
   [ResourceType.COPPER]: 15,
   [ResourceType.CARBONITE]: 3, // Cheap fuel
+  [ResourceType.CHEST]: 0, // No monetary value, story item
+  [ResourceType.IRON_INGOT]: 25, // Value add
+  [ResourceType.GEAR]: 75, // High Value
 };
 
 export const RESOURCE_FUEL_VALUES: Record<ResourceType, number> = {
@@ -101,6 +107,9 @@ export const RESOURCE_FUEL_VALUES: Record<ResourceType, number> = {
   [ResourceType.ICE]: 0,    // Consumed but no fuel (melts)
   [ResourceType.GOLD]: 0,   // Waste
   [ResourceType.COPPER]: 5,
+  [ResourceType.CHEST]: 0,
+  [ResourceType.IRON_INGOT]: 0,
+  [ResourceType.GEAR]: 0,
 };
 
 // Upgrades
@@ -200,9 +209,34 @@ export const AUTOMATION_READY_CODE_EXP = `// UNIT: ALPHA
 // ...
 `.trim();
 
-export const DEFAULT_BOT_CODE_EXP = `// UNIT: ALPHA
-// MISSION: STANDBY
-// WAITING FOR MANUAL OVERRIDE...
+export const DEFAULT_BOT_CODE_EXP = `
+async function findAndMoveCarbonite() {
+    const items = bot.peekTile();
+
+    for (const item of items ) {
+        if (bot.capacity <= bot.carry) {
+            await fillEngineAndReturn(bot.getGridPos().col)
+        }
+        if (item.type === ItemType.CARBONITE) {
+            await bot.takeOne(item);
+        }
+    }
+}
+
+async function fillEngineAndReturn(extra) {
+    for (let i = 0; i < 9 + extra; i++) await bot.move('left')
+    await bot.drop();
+    for (let i = 0; i < 9 + extra; i++) await bot.move('right')
+}
+
+await findAndMoveCarbonite()
+await bot.move('right')
+await findAndMoveCarbonite()
+await bot.move('down')
+await findAndMoveCarbonite()
+await bot.move('left')
+await findAndMoveCarbonite()
+await bot.move('up')
 `.trim();
 
 export const DEFAULT_GLOBAL_CODE = `

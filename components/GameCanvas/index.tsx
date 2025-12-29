@@ -170,7 +170,6 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         const render = () => {
             if (!engine.state.paused) engine.update(manipulatorCode);
             const s = engine.state;
-            const unitBot = s.bots.length > 0 ? s.bots[0] : null;
             const hasFuel = s.fuel > 0;
             const now = Date.now();
 
@@ -264,7 +263,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             drawBots(ctx, s.bots, s.fuel, isBotLightningEnabledRef.current);
             
-            drawFogOverlay(ctx, unitBot, pulse, s.bufferGrid, s.flags.carboniteHarvested && !s.flags.carboniteDelivered, lightValueRef.current, isBotLightningEnabledRef.current);
+            drawFogOverlay(ctx, s.bots, pulse, s.bufferGrid, s.flags.carboniteHarvested && !s.flags.carboniteDelivered, lightValueRef.current, isBotLightningEnabledRef.current);
             drawShipHull(ctx);
             
             const isBroken = s.manipulator.crashed;

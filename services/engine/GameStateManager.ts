@@ -44,9 +44,6 @@ export class GameStateManager {
         const doors: Door[] = [ 
             { id: 'door-buffer-hall', x: BUFFER_START_X, y: BUFFER_START_Y + (BUFFER_GRID_HEIGHT/2), width: 6, height: BUFFER_GRID_HEIGHT, vertical: true, openFactor: 0 }, 
             { id: 'door-hall-engine', x: ENGINE_START_X + ENGINE_GRID_WIDTH, y: ENGINE_START_Y + (ENGINE_GRID_HEIGHT/2), width: 6, height: ENGINE_GRID_HEIGHT, vertical: true, openFactor: 0 },
-            // Keeping internal dividers between sectors
-            { id: 'door-quarters-storage', x: STORAGE_START_X, y: STORAGE_START_Y + (STORAGE_GRID_HEIGHT/2), width: 6, height: 24, vertical: true, openFactor: 0 },
-            { id: 'door-mining-lab', x: LAB_START_X, y: LAB_START_Y + (LAB_GRID_HEIGHT/2), width: 6, height: 24, vertical: true, openFactor: 0 }
         ];
         
         const initialResources: Resource[] = [];
@@ -94,7 +91,7 @@ export class GameStateManager {
             manipulator: { id: 'arm-01', pos: manipPos, rangeLevel: 0, speedLevel: 0, cooldown: 0, maxCooldown: 60, holding: null, targetResourceId: null, armPos: { ...manipPos }, targetPos: { ...manipPos }, state: 'IDLE', crashed: false, isRunning: false, runId: 0 }, 
             manipulatorCode: BROKEN_MANIPULATOR_CODE, globalCode: DEFAULT_GLOBAL_CODE, bots: [initialBot], logs: [], tick: 0, stackLevel: 0, bufferStackLevel: 0, resourcesMined: 0, manualFuelDeposited: 0,
             flags: { 
-                firstBotFound: false, storageUnlocked: false, tutorialComplete: false, showTutorialBasics: false, experiencedMode: false, editorUnlocked: false, generatorInspected: false, carboniteHarvested: false, carboniteDelivered: false, automationStarted: false, introSequenceComplete: false, 
+                firstBotFound: false, storageUnlocked: false, manuscriptFound: false, tutorialComplete: false, showTutorialBasics: false, experiencedMode: false, editorUnlocked: false, generatorInspected: false, carboniteHarvested: false, carboniteDelivered: false, automationStarted: false, introSequenceComplete: false, 
                 seenTutorials: [] 
             }, 
             fuelEvent: null, paused: false, pauseRequested: false, stepMode: 'NONE',
@@ -114,6 +111,7 @@ export class GameStateManager {
             const flagsToSave = {
                 firstBotFound: !!state.flags.firstBotFound,
                 storageUnlocked: !!state.flags.storageUnlocked,
+                manuscriptFound: !!state.flags.manuscriptFound,
                 tutorialComplete: !!state.flags.tutorialComplete,
                 showTutorialBasics: !!state.flags.showTutorialBasics,
                 experiencedMode: !!state.flags.experiencedMode,
@@ -138,7 +136,7 @@ export class GameStateManager {
                 manualFuelDeposited: state.manualFuelDeposited, 
                 flags: flagsToSave,
                 manipulatorLevels: { range: state.manipulator.rangeLevel, speed: state.manipulator.speedLevel }, 
-                grids: { buffer: state.bufferGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), engine: state.engineGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), hallway: state.hallwayGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), storage: state.storageGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), quarters: state.quartersGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), lab: state.labGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), mining: state.miningGrid.map(c => ({ items: c.items, unlocked: c.unlocked })) }, 
+                grids: { buffer: state.bufferGrid.map(c => ({ items: c.items, unlocked: c.unlocked, building: c.building })), engine: state.engineGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), hallway: state.hallwayGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), storage: state.storageGrid.map(c => ({ items: c.items, unlocked: c.unlocked, building: c.building })), quarters: state.quartersGrid.map(c => ({ items: c.items, unlocked: c.unlocked, building: c.building })), lab: state.labGrid.map(c => ({ items: c.items, unlocked: c.unlocked, building: c.building })), mining: state.miningGrid.map(c => ({ items: c.items, unlocked: c.unlocked, building: c.building })) }, 
                 resources: state.resources, 
                 bots: state.bots.map(b => ({ id: b.id, name: b.name, color: b.color, pos: b.pos, holding: b.holding, active: b.active, loop: b.loop, code: b.code, carryLevel: b.carryLevel, rollback: b.rollback })),
             };
@@ -164,9 +162,10 @@ export class GameStateManager {
             if (data.manualFuelDeposited !== undefined) state.manualFuelDeposited = data.manualFuelDeposited;
             
             if (data.flags) {
-                // MANUAL MAPPING - Avoid Object.assign to prevent prototype pollution or weird reference copying
+                // MANUAL MAPPING
                 state.flags.firstBotFound = !!data.flags.firstBotFound;
                 state.flags.storageUnlocked = !!data.flags.storageUnlocked;
+                state.flags.manuscriptFound = !!data.flags.manuscriptFound;
                 state.flags.tutorialComplete = !!data.flags.tutorialComplete;
                 state.flags.showTutorialBasics = !!data.flags.showTutorialBasics;
                 state.flags.experiencedMode = !!data.flags.experiencedMode;
@@ -177,25 +176,35 @@ export class GameStateManager {
                 state.flags.automationStarted = !!data.flags.automationStarted;
                 state.flags.introSequenceComplete = !!data.flags.introSequenceComplete;
 
-                // Robust Tutorial Array Loading
                 if (Array.isArray(data.flags.seenTutorials)) {
                     state.flags.seenTutorials = [...data.flags.seenTutorials];
                 } else {
-                    // MIGRATION: Handle legacy saves where this might be missing
                     state.flags.seenTutorials = [];
-                    if (data.flags.manipulatorTutorialSeen) state.flags.seenTutorials.push('MANIPULATOR_INTRO');
-                    if (data.flags.tutorialCarboniteStepSeen) state.flags.seenTutorials.push('CARBONITE_FILTER');
-                    if (data.flags.tutorialGrabStepSeen) state.flags.seenTutorials.push('GRAB_LOGIC');
-                    if (data.flags.tutorialAutomationSeen) state.flags.seenTutorials.push('AUTOMATION_UNLOCK');
-                    if (data.flags.tutorialBotCodeSeen) state.flags.seenTutorials.push('BOT_CODE');
-                    if (data.flags.tutorialRollbackSeen) state.flags.seenTutorials.push('ROLLBACK');
-                    if (data.flags.tutorialLoopSeen) state.flags.seenTutorials.push('LOOP');
                 }
             }
 
             if (data.manipulatorLevels) { state.manipulator.rangeLevel = data.manipulatorLevels.range || 0; state.manipulator.speedLevel = data.manipulatorLevels.speed || 0; state.manipulator.maxCooldown = Math.max(10, 60 - (state.manipulator.speedLevel * 10)); }
             
-            const loadGrid = (target: GridCell[], source: any[]) => { if (!source) return; for (let i = 0; i < Math.min(target.length, source.length); i++) { target[i].items = source[i].items || []; target[i].unlocked = source[i].unlocked; } };
+            // Backwards compatibility: Assign ID if missing
+            const ensureIds = (items: any[]) => {
+                return items.map((i: any) => ({ ...i, id: i.id || Math.random().toString(36).substr(2, 9) }));
+            }
+
+            const loadGrid = (target: GridCell[], source: any[]) => { 
+                if (!source) return; 
+                for (let i = 0; i < Math.min(target.length, source.length); i++) { 
+                    target[i].items = ensureIds(source[i].items || []); 
+                    target[i].unlocked = source[i].unlocked;
+                    // Restore Building if present
+                    if (source[i].building) {
+                        target[i].building = {
+                            ...source[i].building,
+                            inventory: ensureIds(source[i].building.inventory || []),
+                            output: ensureIds(source[i].building.output || [])
+                        };
+                    }
+                } 
+            };
             if (data.grids) { 
                 loadGrid(state.bufferGrid, data.grids.buffer); loadGrid(state.engineGrid, data.grids.engine); loadGrid(state.hallwayGrid, data.grids.hallway); 
                 loadGrid(state.storageGrid, data.grids.storage); loadGrid(state.quartersGrid, data.grids.quarters); loadGrid(state.labGrid, data.grids.lab); loadGrid(state.miningGrid, data.grids.mining);
@@ -207,7 +216,7 @@ export class GameStateManager {
                     pos: b.pos || { x: BUFFER_START_X + (CELL_SIZE * 0.5), y: BUFFER_START_Y + (CELL_SIZE * 0.5) }, 
                     targetPos: null, currentVelocity: { x: 0, y: 0 }, 
                     actionQueue: [], currentAction: null, 
-                    holding: b.holding || [], speed: b.speed || 2.0, efficiency: 1, 
+                    holding: ensureIds(b.holding || []), speed: b.speed || 2.0, efficiency: 1, 
                     active: b.active, loop: b.loop || false, triggerOnce: false, code: b.code, logs: [], 
                     lastExecutionTime: 0, crashed: false, carryLevel: b.carryLevel || 0, failureCount: 0, runId: 0, 
                     isRunning: false, rollback: b.rollback || false, rollbackActive: false, moveHistory: [] 

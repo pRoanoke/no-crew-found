@@ -29,7 +29,8 @@ export class ManipulatorSystem {
                     const idx = state.resources.findIndex(r => r.id === man.targetResourceId);
                     if (idx !== -1) {
                         const res = state.resources[idx];
-                        man.holding = { type: res.type, value: res.value };
+                        // GRAB SUCCESS: Convert Resource -> Item (Preserve ID)
+                        man.holding = { type: res.type, value: res.value, id: res.id };
                         state.resources.splice(idx, 1);
                         man.targetResourceId = null;
                         cb.save();

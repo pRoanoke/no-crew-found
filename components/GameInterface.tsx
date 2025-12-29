@@ -217,7 +217,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
             />
             
             {/* LEFT: CANVAS */}
-            <div className="flex-1 relative h-full min-w-0 flex flex-col">
+            <div className="flex-1 relative h-full min-w-0 flex flex-col" id="game-canvas-container">
                 <div className="flex-1 relative overflow-hidden" onWheel={(e) => {
                     const delta = e.deltaY > 0 ? -0.1 : 0.1;
                     setZoom(z => Math.max(0.5, Math.min(3.0, z + delta)));
@@ -283,7 +283,12 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                                 manipulatorCode={state.manipulatorCode}
                                 globalCode={state.globalCode}
                                 activeTab={activeTab}
-                                onTabChange={setActiveTab}
+                                onTabChange={(id) => {
+                                    setActiveTab(id);
+                                    if (id !== 'manipulator' && id !== 'global') {
+                                        onSelectBot(id);
+                                    }
+                                }}
                                 onUpdateManipulator={(c) => { actions.setManipulatorCode(c); engine.updateManipulatorCode(c); engine['log']('System', 'Manipulator updated.'); }}
                                 onUpdateGlobal={(c) => { actions.setGlobalCode(c); engine.updateGlobalCode(c); engine['log']('System', 'Global Lib updated.'); }}
                                 onUpdateBot={(id, c) => { engine.updateBotCode(id, c); engine['log']('System', 'Bot code updated.'); actions.setBots([...engine.state.bots]); }}

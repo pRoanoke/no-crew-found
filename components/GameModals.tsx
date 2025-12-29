@@ -11,6 +11,8 @@ import PauseMenuModal from './modals/PauseMenuModal';
 import GridInspectorModal from './modals/GridInspectorModal';
 import BotInspectorModal from './modals/BotInspectorModal';
 import StoryModal from './modals/StoryModal';
+import ManuscriptModal from './modals/ManuscriptModal';
+import SmelterModal from './modals/SmelterModal';
 
 interface GameModalsProps {
   modalType: ModalType;
@@ -73,6 +75,23 @@ const GameModals: React.FC<GameModalsProps> = ({
       case 'BUFFER_MANAGE':
       case 'ENGINE_MANAGE':
       case 'STORAGE_MANAGE':
+          // Check if building exists on tile
+          let gridToCheck = engine.state.bufferGrid;
+          if (modalType === 'ENGINE_MANAGE' || selectedGridType === 'engine') gridToCheck = engine.state.engineGrid;
+          else if (modalType === 'STORAGE_MANAGE' || selectedGridType === 'storage') gridToCheck = engine.state.storageGrid;
+          else if (selectedGridType === 'hallway') gridToCheck = engine.state.hallwayGrid;
+          else if (selectedGridType === 'quarters') gridToCheck = engine.state.quartersGrid;
+          else if (selectedGridType === 'lab') gridToCheck = engine.state.labGrid;
+          else if (selectedGridType === 'mining') gridToCheck = engine.state.miningGrid;
+
+          if (selectedStorageIndex !== null && gridToCheck[selectedStorageIndex]?.building) {
+              const building = gridToCheck[selectedStorageIndex].building;
+              // Add Assembler modal logic here later if needed, for now reuse SmelterModal logic or make it generic
+              if (building && (building.type === 'SMELTERY' || building.type === 'ASSEMBLER')) {
+                  return <SmelterModal building={building} onClose={onClose} />;
+              }
+          }
+
           return (
             <GridInspectorModal 
                 engine={engine} 
@@ -92,6 +111,9 @@ const GameModals: React.FC<GameModalsProps> = ({
       case 'STORAGE_UNLOCKED':
           return <StoryModal modalType={modalType} onClose={handleStoryClose} />;
       
+      case 'MANUSCRIPT_DISCOVERY':
+          return <ManuscriptModal onClose={handleStoryClose} />;
+          
       default:
           return null;
   }
