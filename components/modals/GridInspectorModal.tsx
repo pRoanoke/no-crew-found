@@ -77,7 +77,7 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
     };
 
     // Manuscript Logic
-    const isConstructibleZone = ['quarters', 'lab', 'mining'].includes(selectedGridType || '');
+    const isConstructibleZone = ['quarters', 'lab', 'mining', 'hallway'].includes(selectedGridType || '');
     const hasManuscript = engine.state.flags.manuscriptFound;
 
     // Construction Logic
@@ -87,10 +87,11 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
 
     const canBuildSmelter = ironCount >= 5 && carbCount >= 2;
     const canBuildAssembler = ingotCount >= 5;
+    const canBuildConveyor = ironCount >= 1;
 
-    const handleConstruct = (type: 'SMELTERY' | 'ASSEMBLER') => {
+    const handleConstruct = (type: 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR', dir?: any) => {
         if (selectedStorageIndex !== null && selectedGridType) {
-            engine.constructBuilding(selectedGridType, selectedStorageIndex, type);
+            engine.constructBuilding(selectedGridType, selectedStorageIndex, type, dir);
             onClose(); // Close to refresh/re-open with building modal if needed (handled by GameModals re-render potentially or user click again)
         }
     };
@@ -181,6 +182,20 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
                                          <div className="bg-slate-300 h-full" style={{width: `${Math.min(100, (ingotCount/5)*100)}%`}}></div>
                                      </div>
                                  </button>
+
+                                 {/* Conveyor */}
+                                 <div className={`p-3 rounded border ${canBuildConveyor ? 'bg-slate-800/50 border-slate-600' : 'bg-slate-800/50 border-slate-700 opacity-70'}`}>
+                                     <div className="flex justify-between items-start mb-2">
+                                         <span className="font-bold text-sm text-slate-400">CONVEYOR</span>
+                                         <span className="text-[10px] text-slate-500">1 Iron</span>
+                                     </div>
+                                     <div className="grid grid-cols-4 gap-2">
+                                         <button onClick={() => handleConstruct('CONVEYOR', 'left')} disabled={!canBuildConveyor} className="bg-slate-700 hover:bg-slate-600 rounded p-1 text-xs font-bold text-white">←</button>
+                                         <button onClick={() => handleConstruct('CONVEYOR', 'down')} disabled={!canBuildConveyor} className="bg-slate-700 hover:bg-slate-600 rounded p-1 text-xs font-bold text-white">↓</button>
+                                         <button onClick={() => handleConstruct('CONVEYOR', 'up')} disabled={!canBuildConveyor} className="bg-slate-700 hover:bg-slate-600 rounded p-1 text-xs font-bold text-white">↑</button>
+                                         <button onClick={() => handleConstruct('CONVEYOR', 'right')} disabled={!canBuildConveyor} className="bg-slate-700 hover:bg-slate-600 rounded p-1 text-xs font-bold text-white">→</button>
+                                     </div>
+                                 </div>
                              </div>
                          ) : (
                              <div className="bg-slate-800/50 p-2 rounded text-[10px] text-slate-600 text-center border border-slate-800 border-dashed">

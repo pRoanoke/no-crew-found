@@ -1,7 +1,7 @@
 
 export const COMMON_DTS = `
   type Direction = 'up' | 'down' | 'left' | 'right';
-  type RoomType = 'buffer' | 'engine' | 'hallway' | 'void' | 'wall' | 'storage';
+  type RoomType = 'buffer' | 'engine' | 'hallway' | 'void' | 'wall' | 'storage' | 'quarters' | 'lab' | 'mining';
   
   enum ItemType {
     IRON = 'IRON',
@@ -10,6 +10,9 @@ export const COMMON_DTS = `
     TRASH = 'TRASH',
     COPPER = 'COPPER',
     CARBONITE = 'CARBONITE',
+    CHEST = 'CHEST',
+    IRON_INGOT = 'IRON_INGOT',
+    GEAR = 'GEAR'
   }
 
   interface Item {
@@ -47,6 +50,15 @@ export const BOT_DTS = `
     right: TileInfo;
   }
 
+  interface SearchResult {
+    room: RoomType;
+    col: number;
+    row: number;
+    x: number;
+    y: number;
+    count: number;
+  }
+
   interface BotAPI {
     readonly x: number;
     readonly y: number;
@@ -68,6 +80,7 @@ export const BOT_DTS = `
     canMove(dir: Direction): boolean;
     scanBuffer(): { x: number, y: number, count: number } | null;
     getGridPos(): { room: RoomType, col: number, row: number } | null;
+    findItems(type: ItemType): SearchResult[];
     
     wait(ms: number): Promise<void>;
     waitFor(condition: () => boolean): Promise<void>;

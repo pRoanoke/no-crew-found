@@ -1,5 +1,5 @@
 
-import { GameState, Bot, Manipulator } from '../../types';
+import { GameState, Bot, Manipulator, GridCell } from '../../types';
 import {
     CELL_SIZE, BASE_BOT_CAPACITY, BOT_CAPACITY_INC, BASE_BUFFER_STACK, BUFFER_STACK_INC,
     BASE_STACK_LIMIT, STACK_LIMIT_INC, BUFFER_GRID_WIDTH, BUFFER_GRID_HEIGHT,
@@ -121,6 +121,41 @@ export class APIFactory {
                 if (!info) return null;
                 const p = WorldHelper.getGridPos(bot.pos.x, bot.pos.y, info.type);
                 return p ? { room: info.type, ...p } : null;
+            },
+            findItems: (type: string) => {
+                const results: any[] = [];
+                const searchGrid = (grid: GridCell[], roomName: string) => {
+                    grid.forEach(cell => {
+                        if (cell.unlocked) {
+                            const count = cell.items.filter(i => i.type === type).length;
+                            // Check inventory of buildings too (output only)
+                            const buildOutCount = cell.building ? cell.building.output.filter(i => i.type === type).length : 0;
+                            
+                            if (count > 0 || buildOutCount > 0) {
+                                const gp = WorldHelper.getGridPos(cell.x, cell.y, roomName);
+                                if (gp) {
+                                    results.push({
+                                        room: roomName,
+                                        col: gp.col,
+                                        row: gp.row,
+                                        x: cell.x,
+                                        y: cell.y,
+                                        count: count + buildOutCount
+                                    });
+                                }
+                            }
+                        }
+                    });
+                };
+
+                searchGrid(state.bufferGrid, 'buffer');
+                searchGrid(state.storageGrid, 'storage');
+                searchGrid(state.quartersGrid, 'quarters');
+                searchGrid(state.labGrid, 'lab');
+                searchGrid(state.miningGrid, 'mining');
+                searchGrid(state.hallwayGrid, 'hallway');
+                
+                return results;
             },
 
             move: (dir: string) => queueAction('MOVE', dir),

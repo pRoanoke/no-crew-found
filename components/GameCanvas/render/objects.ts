@@ -116,6 +116,62 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[]) =>
                     ctx.stroke();
                     ctx.restore();
                 }
+            } else if (c.building.type === 'CONVEYOR') {
+                const dir = c.building.direction || 'right';
+                // Rotate to match direction
+                let rot = 0;
+                if (dir === 'down') rot = Math.PI/2;
+                if (dir === 'left') rot = Math.PI;
+                if (dir === 'up') rot = -Math.PI/2;
+                ctx.rotate(rot);
+
+                // Belt Base
+                ctx.fillStyle = '#1e293b'; 
+                ctx.fillRect(-10, -8, 20, 16);
+                
+                // Animated Arrows
+                const offset = (Date.now() / 20) % 10;
+                ctx.strokeStyle = '#475569';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                // Draw multiple chevrons
+                for(let i=-10; i<10; i+=10) {
+                    const x = i + offset;
+                    if (x > -10 && x < 10) {
+                        ctx.moveTo(x-2, -4);
+                        ctx.lineTo(x+2, 0);
+                        ctx.lineTo(x-2, 4);
+                    }
+                }
+                ctx.stroke();
+
+                // Side rails
+                ctx.fillStyle = '#64748b';
+                ctx.fillRect(-10, -10, 20, 2);
+                ctx.fillRect(-10, 8, 20, 2);
+
+                // Item on belt (Animated)
+                if (c.building.holding) {
+                    ctx.save();
+                    
+                    // Translate along the belt based on progress (from -12 to 12)
+                    // progress 0 = -12, progress 1 = 12
+                    const progress = typeof c.building.progress === 'number' ? c.building.progress : 0;
+                    const shiftX = (progress - 0.5) * 24; 
+                    
+                    ctx.translate(shiftX, 0);
+                    
+                    // Undo rotation to draw item upright
+                    ctx.rotate(-rot); 
+                    
+                    ctx.fillStyle = RESOURCE_COLORS[c.building.holding.type];
+                    if (c.building.holding.type === ResourceType.GEAR) {
+                        ctx.beginPath(); ctx.arc(0,0,4,0,Math.PI*2); ctx.fill();
+                    } else {
+                        ctx.fillRect(-4, -4, 8, 8);
+                    }
+                    ctx.restore();
+                }
             }
             
             ctx.restore();

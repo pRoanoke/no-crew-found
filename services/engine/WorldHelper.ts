@@ -24,6 +24,18 @@ export class WorldHelper {
         return null; 
     }
 
+    static getNeighbor(state: GameState, cell: GridCell, dir: 'up' | 'down' | 'left' | 'right'): { cell: GridCell, type: string } | null {
+        let dx = 0, dy = 0;
+        if (dir === 'up') dy = -CELL_SIZE;
+        else if (dir === 'down') dy = CELL_SIZE;
+        else if (dir === 'left') dx = -CELL_SIZE;
+        else if (dir === 'right') dx = CELL_SIZE;
+
+        const res = WorldHelper.getCellAt(state, cell.x + dx, cell.y + dy);
+        if (res) return { cell: res.cell, type: res.type };
+        return null;
+    }
+
     static getRoomTypeOfCell(state: GameState, cell: GridCell): string {
         if (state.bufferGrid.includes(cell)) return 'buffer';
         if (state.engineGrid.includes(cell)) return 'engine';

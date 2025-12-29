@@ -131,6 +131,12 @@ export const BOT_UPGRADE_COSTS = {
   CARRY: [0, 200, 500, 1200, 3000]
 };
 
+export const BUILDING_COSTS = {
+    SMELTERY: { [ResourceType.IRON]: 5, [ResourceType.CARBONITE]: 2 },
+    ASSEMBLER: { [ResourceType.IRON_INGOT]: 5 },
+    CONVEYOR: { [ResourceType.IRON]: 1 }
+};
+
 export const BASE_BOT_CAPACITY = 5;
 export const BOT_CAPACITY_INC = 5;
 
@@ -169,13 +175,8 @@ export const DEFAULT_MANIPULATOR_CODE = `
 // Manipulator Control
 // Runs every tick (60Hz)
 
-const detected = manipulator.sensor();
-
-if (detected && detected.length > 0) {
-  // Grab the first resource found
-  // Note: Grab is an ASYNC action, use await!
-  await manipulator.grab(detected[0]);
-}
+// Use the Global Library helper
+await scanAndGrab(ItemType.CARBONITE);
 `.trim();
 
 export const DEFAULT_BOT_CODE_RECRUIT = `// UNIT: ALPHA
@@ -242,14 +243,147 @@ await bot.move('up')
 export const DEFAULT_GLOBAL_CODE = `
 // Shared Library
 // ============================================
-// Any function or variable you define here 
-// will be available to ALL Bots and the Manipulator.
+// Helper functions for Bots and Manipulator
 // ============================================
 
-// Example:
-// function getDistance(a, b) {
-//   const dx = a.x - b.x;
-//   const dy = a.y - b.y;
-//   return Math.sqrt(dx*dx + dy*dy);
-// }
+const ROOMS = {
+  buffer:   { x: 732, y: 360 },
+  hallway:  { x: 540, y: 360 },
+  engine:   { x: 492, y: 360 },
+  storage:  { x: 636, y: 264 },
+  quarters: { x: 540, y: 264 },
+  lab:      { x: 636, y: 408 },
+  mining:   { x: 540, y: 408 }
+};
+
+const TILE_SIZE = 24;
+
+/**
+ * MANIPULATOR: Auto-grab a specific resource type
+ */
+async function scanAndGrab(type) {
+  // Only works for Manipulator
+  if (typeof manipulator === 'undefined') return false;
+  
+  const resources = manipulator.sensor();
+  const target = resources.find(r => r.type === type);
+  
+  if (target) {
+    return await manipulator.grab(target);
+  }
+  return false;
+}
+
+/**
+ * BOT: Move N times in a direction
+ */
+async function moveRel(bot, dir, steps) {
+  for (let i = 0; i < steps; i++) {
+    await bot.move(dir);
+  }
+}
+
+/**
+ * BOT: Navigate to a Room
+ * Usage: await goTo(bot, 'engine', 1, 0);
+ */
+async function goTo(bot, roomName, col = 0, row = 0) {
+  const room = ROOMS[roomName];
+  if (!room) {
+    console.error('Unknown room:', roomName);
+    return;
+  }
+
+  // Calculate target pixel coordinates (center of tile)
+  const tx = room.x + (col * TILE_SIZE) + (TILE_SIZE / 2);
+  const ty = room.y + (row * TILE_SIZE) + (TILE_SIZE / 2);
+
+  // Pathfinding (Hallway Spinal Logic)
+  // 1. If in Hallway band (vertical center), align X first.
+  // 2. Otherwise align Y to reach Hallway band.
+  let safety = 100;
+  while (safety-- > 0) {
+    const dx = tx - bot.x;
+    const dy = ty - bot.y;
+
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) break;
+
+    const inHallwayBand = bot.y > 350 && bot.y < 420;
+    let dir = '';
+
+    if (inHallwayBand && Math.abs(dx) > 12) {
+       dir = dx > 0 ? 'right' : 'left';
+    } else if (Math.abs(dy) > 12) {
+       dir = dy > 0 ? 'down' : 'up';
+    } else if (Math.abs(dx) > 12) {
+       dir = dx > 0 ? 'right' : 'left';
+    }
+    
+    if (dir && bot.canMove(dir)) {
+        await bot.move(dir);
+    } else {
+        break;
+    }
+  }
+}
+
+/**
+ * BOT: Find and Gather Items
+ * Scans all known sectors for specific items, navigates to them, grabs them, 
+ * and returns to the starting position.
+ * 
+ * Usage: await findAndGrab(bot, [{ type: ItemType.IRON, count: 5 }]);
+ */
+async function findAndGrab(bot, requirements) {
+    const startPos = bot.getGridPos();
+    if (!startPos) {
+        console.error("Unknown start position. Cannot return.");
+        return;
+    }
+
+    for (const req of requirements) {
+        let collected = 0;
+        
+        while (collected < req.count) {
+            // Capacity Check
+            if (bot.carry >= bot.capacity) {
+                console.log("Bot capacity full. Returning.");
+                break;
+            }
+
+            const locations = bot.findItems(req.type);
+            if (!locations || locations.length === 0) {
+                console.log("No " + req.type + " found in unlocked sectors.");
+                break;
+            }
+
+            // Sort by distance (Nearest first)
+            locations.sort((a, b) => {
+                const distA = Math.abs(a.x - bot.x) + Math.abs(a.y - bot.y);
+                const distB = Math.abs(b.x - bot.x) + Math.abs(b.y - bot.y);
+                return distA - distB;
+            });
+
+            const target = locations[0];
+            await goTo(bot, target.room, target.col, target.row);
+
+            // Take logic (Handle stacks)
+            let foundOnTile = true;
+            while (foundOnTile && collected < req.count && bot.carry < bot.capacity) {
+                const currentItems = bot.peekTile();
+                const idx = currentItems.findIndex(i => i.type === req.type);
+                
+                if (idx !== -1) {
+                    await bot.takeOne(idx);
+                    collected++;
+                } else {
+                    foundOnTile = false;
+                }
+            }
+        }
+    }
+
+    // Return to start
+    await goTo(bot, startPos.room, startPos.col, startPos.row);
+}
 `.trim();

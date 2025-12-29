@@ -5,6 +5,7 @@ import {
     BUFFER_STACK_INC, BASE_BUFFER_STACK, DEFAULT_BOT_CODE_RECRUIT, RESOURCE_VALUES
 } from '../../constants';
 import { IEngineCallbacks } from './BotSystem';
+import { WorldHelper } from './WorldHelper';
 
 export class RoomSystem {
     private static lastFuelWarningTick = 0;
@@ -13,7 +14,118 @@ export class RoomSystem {
         RoomSystem.updateFuel(state, cb);
         RoomSystem.updateDoors(state);
         RoomSystem.updateBuildings(state);
+        RoomSystem.updateConveyors(state);
         RoomSystem.checkUnlocks(state, cb);
+    }
+
+    private static updateConveyors(state: GameState) {
+        const CONVEYOR_SPEED = 0.05; // 5% traversal per tick (approx 20 ticks or 0.33s per tile)
+
+        const allGrids = [
+            state.storageGrid, state.quartersGrid, state.labGrid, state.miningGrid,
+            state.hallwayGrid, state.bufferGrid
+        ];
+
+        allGrids.forEach(grid => {
+            grid.forEach(cell => {
+                if (cell.building && cell.building.type === 'CONVEYOR') {
+                    const conv = cell.building;
+                    if (!conv.direction) return;
+                    
+                    // Initialize progress if needed
+                    if (typeof conv.progress !== 'number') conv.progress = 0;
+
+                    // 1. PUSH LOGIC (If holding item)
+                    if (conv.holding) {
+                        // Move item along belt
+                        if (conv.progress < 1.0) {
+                            conv.progress += CONVEYOR_SPEED;
+                        }
+
+                        // Reached end of belt?
+                        if (conv.progress >= 1.0) {
+                            conv.progress = 1.0; // Clamp visually at end
+
+                            const target = WorldHelper.getNeighbor(state, cell, conv.direction);
+                            if (target && target.cell) {
+                                let pushed = false;
+                                
+                                // Target is a Building
+                                if (target.cell.building) {
+                                    const nextB = target.cell.building;
+                                    
+                                    // If target is Conveyor, hand off if empty
+                                    if (nextB.type === 'CONVEYOR') {
+                                        if (!nextB.holding) {
+                                            nextB.holding = conv.holding;
+                                            nextB.progress = 0; // Starts at beginning of next tile
+                                            pushed = true;
+                                        }
+                                    } 
+                                    // If target is Processor (Smelter/Assembler), input to inventory
+                                    else {
+                                        if (nextB.inventory.length < 5) { // Input buffer cap
+                                            nextB.inventory.push(conv.holding);
+                                            pushed = true;
+                                        }
+                                    }
+                                }
+                                // Target is Floor (No Building)
+                                else {
+                                    // Check Stack Limit (Default 5)
+                                    // Note: Engine tiles are valid targets too.
+                                    if (target.cell.items.length < 5) { 
+                                        target.cell.items.push(conv.holding);
+                                        pushed = true;
+                                    }
+                                }
+
+                                if (pushed) {
+                                    conv.holding = null;
+                                    conv.progress = 0;
+                                }
+                            }
+                        }
+                    } 
+                    
+                    // 2. PULL LOGIC (If empty)
+                    // We check BEHIND the conveyor to pull from Machines or Floor
+                    // We do NOT pull from other conveyors (they push to us)
+                    if (!conv.holding) {
+                        const backDir = RoomSystem.getOppositeDir(conv.direction);
+                        const source = WorldHelper.getNeighbor(state, cell, backDir);
+                        
+                        if (source && source.cell) {
+                            // Source is Building
+                            if (source.cell.building) {
+                                // If Smelter/Assembler, take from OUTPUT
+                                if (source.cell.building.type !== 'CONVEYOR') {
+                                    if (source.cell.building.output.length > 0) {
+                                        conv.holding = source.cell.building.output.shift() || null;
+                                        conv.progress = 0;
+                                    }
+                                }
+                            }
+                            // Source is Floor Items
+                            else if (source.cell.items.length > 0) {
+                                conv.holding = source.cell.items.pop() || null;
+                                conv.progress = 0;
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    }
+
+    private static getOppositeDir(dir: 'up'|'down'|'left'|'right'): 'up'|'down'|'left'|'right' {
+        switch(dir) {
+            case 'up': return 'down';
+            case 'down': return 'up';
+            case 'left': return 'right';
+            case 'right': return 'left';
+        }
+        return 'down';
     }
 
     private static updateBuildings(state: GameState) {
@@ -21,7 +133,7 @@ export class RoomSystem {
 
         const processGrid = (grid: any[]) => {
             grid.forEach(cell => {
-                if (cell.building) {
+                if (cell.building && cell.building.type !== 'CONVEYOR') {
                     const b = cell.building;
                     
                     // 1. INPUT LOGIC (Floor -> Input Buffer)

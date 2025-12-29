@@ -5,7 +5,7 @@ import {
     BASE_BUFFER_STACK, BUFFER_STACK_INC, BASE_BOT_CAPACITY, BOT_CAPACITY_INC,
     AUTOMATION_READY_CODE_RECRUIT, AUTOMATION_READY_CODE_EXP,
     DEFAULT_BOT_CODE_RECRUIT, DEFAULT_BOT_CODE_EXP,
-    DEFAULT_MANIPULATOR_CODE
+    DEFAULT_MANIPULATOR_CODE, BUILDING_COSTS
 } from '../constants';
 
 import { GameStateManager } from './engine/GameStateManager';
@@ -256,49 +256,63 @@ export class GameEngine {
       }
   }
 
-  public constructBuilding(gridType: string, index: number, buildingType: 'SMELTERY' | 'ASSEMBLER') {
+  public constructBuilding(gridType: string, index: number, buildingType: 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR', direction?: 'up' | 'down' | 'left' | 'right') {
       let grid = this.state.storageGrid;
       if (gridType === 'quarters') grid = this.state.quartersGrid;
       if (gridType === 'lab') grid = this.state.labGrid;
       if (gridType === 'mining') grid = this.state.miningGrid;
+      if (gridType === 'hallway') grid = this.state.hallwayGrid;
 
       const cell = grid[index];
       if (!cell || cell.building) return;
 
-      // RECIPE CHECK
-      // Smeltery: 5 Iron + 2 Carbonite
-      // Assembler: 5 Iron Ingots
-      
       const items = [...cell.items];
       
-      if (buildingType === 'SMELTERY') {
-          const ironCount = items.filter(i => i.type === ResourceType.IRON).length;
-          const carbCount = items.filter(i => i.type === ResourceType.CARBONITE).length;
-          
-          if (ironCount >= 5 && carbCount >= 2) {
-              // Consume materials
-              let remIron = 5;
-              let remCarb = 2;
-              cell.items = cell.items.filter(i => {
-                  if (i.type === ResourceType.IRON && remIron > 0) { remIron--; return false; }
-                  if (i.type === ResourceType.CARBONITE && remCarb > 0) { remCarb--; return false; }
+      const checkCost = (costs: Record<string, number>) => {
+          for (const [type, amt] of Object.entries(costs)) {
+              const count = items.filter(i => i.type === type).length;
+              if (count < amt) return false;
+          }
+          return true;
+      };
+
+      const consumeCost = (costs: Record<string, number>) => {
+          let newItems = [...cell.items];
+          for (const [type, amt] of Object.entries(costs)) {
+              let needed = amt;
+              newItems = newItems.filter(i => {
+                  if (i.type === type && needed > 0) { needed--; return false; }
                   return true;
               });
-              
+          }
+          cell.items = newItems;
+      };
+
+      if (buildingType === 'CONVEYOR') {
+          if (checkCost(BUILDING_COSTS.CONVEYOR)) {
+              consumeCost(BUILDING_COSTS.CONVEYOR);
+              cell.building = { 
+                  type: 'CONVEYOR', 
+                  status: 'IDLE', 
+                  inventory: [], 
+                  output: [], 
+                  progress: 0,
+                  direction: direction || 'right',
+                  holding: null
+              };
+              this.log('Construction', 'Conveyor Belt Deployed', 'system');
+              this.saveGame();
+          }
+      } else if (buildingType === 'SMELTERY') {
+          if (checkCost(BUILDING_COSTS.SMELTERY)) {
+              consumeCost(BUILDING_COSTS.SMELTERY);
               cell.building = { type: 'SMELTERY', status: 'IDLE', inventory: [], output: [], progress: 0 };
               this.log('Construction', 'Smeltery Built', 'system');
               this.saveGame();
           }
       } else if (buildingType === 'ASSEMBLER') {
-          const ingotCount = items.filter(i => i.type === ResourceType.IRON_INGOT).length;
-          
-          if (ingotCount >= 5) {
-              let remIngots = 5;
-              cell.items = cell.items.filter(i => {
-                  if (i.type === ResourceType.IRON_INGOT && remIngots > 0) { remIngots--; return false; }
-                  return true;
-              });
-              
+          if (checkCost(BUILDING_COSTS.ASSEMBLER)) {
+              consumeCost(BUILDING_COSTS.ASSEMBLER);
               cell.building = { type: 'ASSEMBLER', status: 'IDLE', inventory: [], output: [], progress: 0 };
               this.log('Construction', 'Assembler Built', 'system');
               this.saveGame();

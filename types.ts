@@ -35,11 +35,14 @@ export interface Item {
 }
 
 export interface Building {
-    type: 'SMELTERY' | 'ASSEMBLER';
+    type: 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR';
     status: 'IDLE' | 'PROCESSING' | 'DONE';
     inventory: Item[];
     output: Item[];
     progress: number;
+    // Conveyor specific
+    direction?: 'up' | 'down' | 'left' | 'right';
+    holding?: Item | null; 
 }
 
 export interface GridCell {
