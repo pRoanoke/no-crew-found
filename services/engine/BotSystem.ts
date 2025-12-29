@@ -96,8 +96,9 @@ export class BotSystem {
 
             // 3. Execute Script
             if (bot.active && !bot.isRunning && !state.pauseRequested && !bot.rollbackActive) {
-                // Throttle execution (min 100ms between runs to prevent hot-loop GC pressure)
-                if (now - bot.lastExecutionTime < 100) return;
+                // Throttle execution slightly to prevent absolute CPU hogging on infinite loops
+                // Reduced from 100ms to 20ms for smoother looping response
+                if (now - bot.lastExecutionTime < 20) return;
 
                 if (bot.loop || bot.triggerOnce) {
                     if (bot.triggerOnce) bot.triggerOnce = false;
@@ -195,14 +196,13 @@ export class BotSystem {
                 bot.currentVelocity = {x:0, y:0};
             }
         } else if (action.type === 'WAIT') {
-            // Check for immediate completion (0 duration)
-            if ((action.payload || 0) <= 0) {
-                BotSystem.finishAction(state, bot, cb);
-            }
-            // Otherwise, processActionFrame handles the countdown
+             // Unified frame-based delay logic
+             action.remainingTime = action.payload || 0;
+             if (action.remainingTime <= 0) BotSystem.finishAction(state, bot, cb);
         } else {
-            // Physical Actions have delay
-            setTimeout(() => BotSystem.finishAction(state, bot, cb), 100);
+            // Physical Actions have delay (100ms)
+            // We use frame-based countdown instead of setTimeout to stay in sync with the game loop
+            action.remainingTime = 80; // Slightly faster interaction (was 100)
         }
     }
 
@@ -216,7 +216,9 @@ export class BotSystem {
                 bot.pos.y += bot.currentVelocity!.y;
                 const dx = bot.targetPos.x - bot.pos.x;
                 const dy = bot.targetPos.y - bot.pos.y;
-                if ((dx*dx + dy*dy) < (bot.speed * bot.speed)) {
+                
+                // Check if we overshot or reached
+                if ((dx*dx + dy*dy) < (bot.speed * bot.speed * 1.5)) {
                     bot.pos.x = bot.targetPos.x;
                     bot.pos.y = bot.targetPos.y;
                     bot.currentVelocity = {x:0, y:0};
@@ -224,10 +226,10 @@ export class BotSystem {
                     BotSystem.finishAction(null as any, bot, cb);
                 }
             }
-        } else if (action.type === 'WAIT') {
-             // Decrement duration by approx frame time (16ms)
-             action.payload -= 16.66;
-             if (action.payload <= 0) {
+        } else if (action.remainingTime !== undefined) {
+             // Handle delays (Wait, Take, Drop) in the loop
+             action.remainingTime -= 16.66; // Approx 1 frame at 60fps
+             if (action.remainingTime <= 0) {
                  BotSystem.finishAction(null as any, bot, cb);
              }
         }

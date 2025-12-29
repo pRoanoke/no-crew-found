@@ -64,6 +64,7 @@ export interface BotAction {
   lineNumber?: number; // Track which line of code generated this action
   resolve?: (value?: any) => void;
   reject?: (reason?: any) => void;
+  remainingTime?: number; // Frame-based delay counter
 }
 
 export interface Bot extends GameEntity {

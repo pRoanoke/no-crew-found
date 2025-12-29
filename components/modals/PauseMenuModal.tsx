@@ -14,7 +14,7 @@ const PauseMenuModal: React.FC<PauseMenuModalProps> = ({ engine, onClose, onResu
     const isElectron = !!(window as any).electronAPI;
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/80 backdrop-blur-sm">
              <div className="bg-slate-900 border border-slate-700 rounded-lg p-8 w-[400px] shadow-2xl flex flex-col gap-4 animate-fade-in">
                  <h2 className="text-2xl font-bold text-center text-white uppercase tracking-widest mb-4">System Paused</h2>
                  
