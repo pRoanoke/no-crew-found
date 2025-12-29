@@ -62,9 +62,9 @@ export class GameStateManager {
         const botX = BUFFER_START_X + (CELL_SIZE / 2);
         const botY = BUFFER_START_Y + (CELL_SIZE / 2);
         
-        // SPEED INCREASED TO 3.0 (from 1.5)
+        // SPEED ADJUSTED TO 2.0 (Smoother than 3.0)
         const initialBot: Bot = { 
-            id: `bot-alpha`, name: `Unit-Alpha`, color: '#a855f7', pos: { x: botX, y: botY }, targetPos: null, currentVelocity: { x: 0, y: 0 }, actionQueue: [], currentAction: null, holding: [], speed: 3.0, efficiency: 1, active: false, loop: false, triggerOnce: false, code: DEFAULT_BOT_CODE_RECRUIT, logs: [], lastExecutionTime: 0, crashed: false, carryLevel: 0, failureCount: 0, runId: 0, isRunning: false,
+            id: `bot-alpha`, name: `Unit-Alpha`, color: '#a855f7', pos: { x: botX, y: botY }, targetPos: null, currentVelocity: { x: 0, y: 0 }, actionQueue: [], currentAction: null, holding: [], speed: 2.0, efficiency: 1, active: false, loop: false, triggerOnce: false, code: DEFAULT_BOT_CODE_RECRUIT, logs: [], lastExecutionTime: 0, crashed: false, carryLevel: 0, failureCount: 0, runId: 0, isRunning: false,
             rollback: false, rollbackActive: false, moveHistory: []
         };
 
@@ -207,7 +207,7 @@ export class GameStateManager {
                     pos: b.pos || { x: BUFFER_START_X + (CELL_SIZE * 0.5), y: BUFFER_START_Y + (CELL_SIZE * 0.5) }, 
                     targetPos: null, currentVelocity: { x: 0, y: 0 }, 
                     actionQueue: [], currentAction: null, 
-                    holding: b.holding || [], speed: b.speed || 3.0, efficiency: 1, 
+                    holding: b.holding || [], speed: b.speed || 2.0, efficiency: 1, 
                     active: b.active, loop: b.loop || false, triggerOnce: false, code: b.code, logs: [], 
                     lastExecutionTime: 0, crashed: false, carryLevel: b.carryLevel || 0, failureCount: 0, runId: 0, 
                     isRunning: false, rollback: b.rollback || false, rollbackActive: false, moveHistory: [] 
