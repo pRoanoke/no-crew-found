@@ -282,15 +282,31 @@ export class BotSystem {
                     action.reject?.("Inventory full");
                 } else {
                     if (action.type === 'TAKE_ONE') {
-                        // Use payload as index if number
-                        const targetIndex = typeof action.payload === 'number' ? action.payload : -1;
+                        let targetIndex = -1;
+                        
+                        // Determine index based on payload type
+                        if (typeof action.payload === 'number') {
+                            // By Index
+                            targetIndex = action.payload;
+                        } else if (action.payload && typeof action.payload === 'object' && action.payload.id) {
+                            // By Item Object (ID)
+                            targetIndex = cellInfo.cell.items.findIndex((i: any) => i.id === action.payload.id);
+                        } else if (action.payload === undefined) {
+                            // Default (No arg): Top of stack
+                            targetIndex = cellInfo.cell.items.length - 1;
+                        }
+
                         if (targetIndex >= 0 && targetIndex < cellInfo.cell.items.length) {
                             const [item] = cellInfo.cell.items.splice(targetIndex, 1);
                             if (item) bot.holding.push(item);
+                            action.resolve?.();
                         } else {
-                            // Default: Take last
-                            const item = cellInfo.cell.items.pop();
-                            if(item) bot.holding.push(item);
+                            // Failure case
+                            if (action.payload !== undefined) {
+                                action.reject?.("Specified item not found on tile");
+                            } else {
+                                action.reject?.("Nothing to take");
+                            }
                         }
                     } else {
                         // TAKE ALL
@@ -301,8 +317,8 @@ export class BotSystem {
                                 if(item) bot.holding.push(item);
                             }
                         }
+                        action.resolve?.();
                     }
-                    action.resolve?.();
                 }
             }
         } 

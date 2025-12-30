@@ -2,15 +2,33 @@
 import { GridCell, Resource, ResourceType } from '../../../types';
 import { RESOURCE_COLORS } from '../../../constants';
 
-export const drawResourceSprite = (ctx: CanvasRenderingContext2D, r: Resource) => {
-    ctx.save(); ctx.translate(r.pos.x, r.pos.y); ctx.fillStyle = RESOURCE_COLORS[r.type];
-    if (r.type === ResourceType.CARBONITE) { ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.arc(-2, -2, 2, 0, Math.PI*2); ctx.fill(); }
-    else if (r.type === ResourceType.COPPER) { ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(6, 0); ctx.lineTo(0, 6); ctx.lineTo(-6, 0); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(-2, -2, 4, 4); }
-    else if (r.type === ResourceType.IRON) { ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(4, -6); ctx.lineTo(8, 2); ctx.lineTo(2, 8); ctx.lineTo(-6, 6); ctx.lineTo(-8, -2); ctx.fill(); }
-    else if (r.type === ResourceType.GOLD) { ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = 'white'; ctx.beginPath(); ctx.moveTo(4,-4); ctx.lineTo(5,-4); ctx.lineTo(4.5,-3); ctx.fill(); }
-    else if (r.type === ResourceType.ICE) { ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 0); ctx.lineTo(0, 8); ctx.lineTo(-6, 0); ctx.fill(); }
-    else if (r.type === ResourceType.IRON_INGOT) { ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-6, -4, 12, 8); ctx.fillStyle = '#f1f5f9'; ctx.fillRect(-4, -2, 8, 2); }
-    else if (r.type === ResourceType.GEAR) { 
+// Shared shape renderer for both floating resources and grid items
+export const drawItemShape = (ctx: CanvasRenderingContext2D, type: ResourceType) => {
+    ctx.fillStyle = RESOURCE_COLORS[type];
+    
+    if (type === ResourceType.CARBONITE) { 
+        ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill(); 
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.arc(-2, -2, 2, 0, Math.PI*2); ctx.fill(); 
+    }
+    else if (type === ResourceType.COPPER) { 
+        ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(6, 0); ctx.lineTo(0, 6); ctx.lineTo(-6, 0); ctx.fill(); 
+        ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(-2, -2, 4, 4); 
+    }
+    else if (type === ResourceType.IRON) { 
+        ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(4, -6); ctx.lineTo(8, 2); ctx.lineTo(2, 8); ctx.lineTo(-6, 6); ctx.lineTo(-8, -2); ctx.fill(); 
+    }
+    else if (type === ResourceType.GOLD) { 
+        ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill(); 
+        ctx.fillStyle = 'white'; ctx.beginPath(); ctx.moveTo(4,-4); ctx.lineTo(5,-4); ctx.lineTo(4.5,-3); ctx.fill(); 
+    }
+    else if (type === ResourceType.ICE) { 
+        ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 0); ctx.lineTo(0, 8); ctx.lineTo(-6, 0); ctx.fill(); 
+    }
+    else if (type === ResourceType.IRON_INGOT) { 
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-6, -4, 12, 8); 
+        ctx.fillStyle = '#f1f5f9'; ctx.fillRect(-4, -2, 8, 2); 
+    }
+    else if (type === ResourceType.GEAR) { 
         ctx.fillStyle = '#60a5fa'; 
         ctx.beginPath(); 
         for(let i=0; i<6; i++) { 
@@ -21,7 +39,19 @@ export const drawResourceSprite = (ctx: CanvasRenderingContext2D, r: Resource) =
         ctx.fill(); 
         ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.arc(0,0,2,0,Math.PI*2); ctx.fill();
     }
-    else { ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(6, -6); ctx.lineTo(4, 6); ctx.lineTo(-4, 4); ctx.fill(); }
+    else if (type === ResourceType.TRASH) {
+        ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(6, -6); ctx.lineTo(4, 6); ctx.lineTo(-4, 4); ctx.fill();
+    }
+    else { 
+        // Fallback (e.g. Chest shouldn't be here usually, or new types)
+        ctx.fillRect(-5, -5, 10, 10);
+    }
+};
+
+export const drawResourceSprite = (ctx: CanvasRenderingContext2D, r: Resource) => {
+    ctx.save(); 
+    ctx.translate(r.pos.x, r.pos.y); 
+    drawItemShape(ctx, r.type);
     ctx.restore();
 };
 
@@ -31,8 +61,9 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[]) =>
 
         // 1. Draw Items (Stack) FIRST so they appear under buildings or on the floor
         if (c.items.length > 0) {
-            const t = c.items[c.items.length-1];
-            if (t.type === ResourceType.CHEST) {
+            const topItem = c.items[c.items.length-1];
+            
+            if (topItem.type === ResourceType.CHEST) {
                 ctx.save();
                 ctx.translate(c.x, c.y);
                 ctx.fillStyle = RESOURCE_COLORS[ResourceType.CHEST];
@@ -49,32 +80,57 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[]) =>
                 ctx.strokeRect(-10, -8, 20, 16);
                 ctx.restore();
             } else {
-                ctx.save();
-                ctx.translate(c.x, c.y);
-                
-                ctx.fillStyle = RESOURCE_COLORS[t.type];
-                
-                if (t.type === ResourceType.GEAR) {
-                    ctx.beginPath(); 
-                    for(let i=0; i<6; i++) { 
-                        const a = (i/6)*Math.PI*2; 
-                        ctx.lineTo(Math.cos(a)*7, Math.sin(a)*7); 
-                        ctx.lineTo(Math.cos(a+0.5)*4, Math.sin(a+0.5)*4); 
-                    } 
-                    ctx.fill();
-                } else if (t.type === ResourceType.IRON_INGOT) {
-                    ctx.fillRect(-6, -4, 12, 8); 
-                } else {
-                    ctx.fillRect(-9, -9, 18, 18);
+                // Stack Visualization
+                // Draw up to 3 items to simulate a pile
+                const renderCount = Math.min(c.items.length, 3);
+                const startIndex = c.items.length - renderCount;
+
+                for (let i = 0; i < renderCount; i++) {
+                    const item = c.items[startIndex + i];
+                    ctx.save();
+                    
+                    // Calculate random-looking but deterministic offsets based on index/stack position
+                    let offsetX = 0;
+                    let offsetY = 0;
+
+                    if (renderCount > 1) {
+                        if (i === 0) { // Bottom
+                            offsetX = 3; offsetY = 3;
+                        } else if (i === 1 && renderCount === 3) { // Middle
+                            offsetX = -3; offsetY = 1;
+                        } else { // Top
+                            offsetX = 0; offsetY = -2;
+                        }
+                    }
+
+                    ctx.translate(c.x + offsetX, c.y + offsetY);
+                    drawItemShape(ctx, item.type);
+                    ctx.restore();
                 }
 
+                // Draw Count Badge if stack > 1
                 if (c.items.length > 1) {
-                    ctx.fillStyle = 'white';
-                    ctx.font = '10px monospace';
+                    ctx.save();
+                    ctx.translate(c.x + 8, c.y + 8);
+                    
+                    // Badge Background
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)'; // Slate 900
+                    ctx.strokeStyle = '#475569';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Count Text
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 8px monospace';
                     ctx.textAlign = 'center';
-                    ctx.fillText(c.items.length.toString(), 0, 4);
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(c.items.length.toString(), 0, 0.5);
+                    
+                    ctx.restore();
                 }
-                ctx.restore();
             }
         }
 
@@ -164,12 +220,8 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[]) =>
                     // Undo rotation to draw item upright
                     ctx.rotate(-rot); 
                     
-                    ctx.fillStyle = RESOURCE_COLORS[c.building.holding.type];
-                    if (c.building.holding.type === ResourceType.GEAR) {
-                        ctx.beginPath(); ctx.arc(0,0,4,0,Math.PI*2); ctx.fill();
-                    } else {
-                        ctx.fillRect(-4, -4, 8, 8);
-                    }
+                    drawItemShape(ctx, c.building.holding.type);
+                    
                     ctx.restore();
                 }
             }

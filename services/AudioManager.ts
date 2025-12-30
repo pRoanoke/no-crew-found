@@ -1,7 +1,7 @@
 
 /**
  * AUDIO MANAGER
- * Handles music and SFX playback.
+ * Handles music and SFX playback via Web Audio API.
  * 
  * HOW TO ADD CUSTOM SOUNDS:
  * 1. Place your .mp3 or .wav files in a public/audio/ folder.
@@ -41,12 +41,19 @@ const SFX_CONFIG: Record<string, SfxConfig> = {
 };
 
 class AudioManager {
+    private context: AudioContext;
+    private buffers: Map<string, AudioBuffer> = new Map();
+    private activeSources: Map<string, AudioBufferSourceNode[]> = new Map();
+    
     private music: HTMLAudioElement;
-    private sfxPool: HTMLAudioElement[] = [];
     private musicVolume: number = 0.5;
     private sfxVolume: number = 0.5;
+    private isPreloaded = false;
 
     constructor() {
+        const AudioContextClass = (window.AudioContext || (window as any).webkitAudioContext);
+        this.context = new AudioContextClass();
+        
         this.music = new Audio();
         if (MUSIC_PATH) {
             this.music.src = this.resolvePath(MUSIC_PATH);
@@ -56,14 +63,37 @@ class AudioManager {
 
     /**
      * Resolves paths for both Web (http) and Electron (file) environments.
-     * In Electron/Vite (base: './'), assets should be requested relatively 
-     * to index.html (e.g., 'audio/file.mp3') rather than absolute ('/audio/file.mp3').
      */
     private resolvePath(path: string): string {
         if (!path) return '';
-        // If it starts with '/', strip it to make it relative to the document
-        // This ensures it works in "dist/index.html" via file:// protocol
         return path.startsWith('/') ? path.substring(1) : path;
+    }
+
+    /**
+     * Preloads all SFX into memory as AudioBuffers.
+     * Call this during the loading screen.
+     */
+    public async preloadAll() {
+        if (this.isPreloaded) return;
+
+        console.log("Audio: Starting Preload...");
+        const promises = Object.entries(SFX_CONFIG).map(async ([id, config]) => {
+            if (!config.path) return;
+            try {
+                const response = await fetch(this.resolvePath(config.path));
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const arrayBuffer = await response.arrayBuffer();
+                const audioBuffer = await this.context.decodeAudioData(arrayBuffer);
+                this.buffers.set(id, audioBuffer);
+            } catch (e) {
+                // Silent fail for missing files, just warn
+                console.warn(`Audio preload failed for ${id}:`, e);
+            }
+        });
+
+        await Promise.all(promises);
+        this.isPreloaded = true;
+        console.log("Audio: Preload Complete.");
     }
 
     public setMusicVolume(vol: number) {
@@ -88,10 +118,8 @@ class AudioManager {
 
         const targetSrc = this.resolvePath(MUSIC_PATH);
         
-        // Prevent restart if already playing the same source
-        // Note: src might be absolute in browser, so we check if it ends with the relative path
+        // Prevent restart if already playing
         if (this.music.src && this.music.src.endsWith(targetSrc)) {
-            // Already loaded, just update volume and play if needed
             this.music.volume = this.musicVolume;
             if (this.music.paused && this.musicVolume > 0) {
                  this.music.play().catch(e => console.log("Music waiting for interaction"));
@@ -105,51 +133,70 @@ class AudioManager {
     }
 
     /**
-     * Plays a sound effect with spatial volume adjustment.
-     * @param id The key from SFX_CONFIG
-     * @param spatialVolume A multiplier (0.0 to 1.0) based on camera distance.
+     * Plays a sound effect with spatial volume adjustment using Web Audio API.
      */
-    public playSfx(id: string, spatialVolume: number = 1.0) {
-        const config = SFX_CONFIG[id];
-        if (!config || !config.path) return;
-
-        // Simple pool to avoid creating infinite Audio objects
-        let audio = this.sfxPool.find(a => a.ended || a.paused);
-        if (!audio) {
-            if (this.sfxPool.length < 15) { // Increased pool size
-                audio = new Audio();
-                this.sfxPool.push(audio);
-            } else {
-                audio = this.sfxPool[0]; // Steal oldest
+    public async playSfx(id: string, spatialVolume: number = 1.0) {
+        // Fallback: If not preloaded (e.g. Menu clicks), try to load just-in-time
+        if (!this.buffers.has(id)) {
+            const config = SFX_CONFIG[id];
+            if (!config || !config.path) return;
+            try {
+                const response = await fetch(this.resolvePath(config.path));
+                const arrayBuffer = await response.arrayBuffer();
+                const buffer = await this.context.decodeAudioData(arrayBuffer);
+                this.buffers.set(id, buffer);
+            } catch (e) {
+                return; // Fail silently
             }
         }
 
-        audio.src = this.resolvePath(config.path);
+        const buffer = this.buffers.get(id);
+        if (!buffer) return;
+
+        // Browser Autoplay Policy: Resume context if suspended
+        if (this.context.state === 'suspended') {
+            try { await this.context.resume(); } catch(e) {}
+        }
+
+        const source = this.context.createBufferSource();
+        source.buffer = buffer;
+
+        const gainNode = this.context.createGain();
+        const config = SFX_CONFIG[id];
         
         // Final = Global Setting * Camera Distance Factor * Individual Sound Base Volume
         const finalVol = this.sfxVolume * spatialVolume * config.volume;
-        audio.volume = Math.max(0, Math.min(1, finalVol));
-        
-        audio.play().catch(() => {});
-    }
+        gainNode.gain.value = Math.max(0, Math.min(1, finalVol));
 
+        source.connect(gainNode);
+        gainNode.connect(this.context.destination);
+        
+        source.start(0);
+
+        // Track active sources for stopSfx
+        if (!this.activeSources.has(id)) this.activeSources.set(id, []);
+        this.activeSources.get(id)!.push(source);
+
+        source.onended = () => {
+            const list = this.activeSources.get(id);
+            if (list) {
+                const idx = list.indexOf(source);
+                if (idx > -1) list.splice(idx, 1);
+            }
+        };
+    }
 
     /**
      * Stops all playing instances of a specific sound ID.
-     * @param id The key from SFX_CONFIG
      */
     public stopSfx(id: string) {
-        const config = SFX_CONFIG[id];
-        if (!config || !config.path) return;
-
-        const targetPath = this.resolvePath(config.path);
-
-        this.sfxPool.forEach(audio => {
-            if (!audio.paused && audio.src.endsWith(targetPath)) {
-                audio.pause();
-                audio.currentTime = 0;
-            }
-        });
+        const list = this.activeSources.get(id);
+        if (list) {
+            list.forEach(s => {
+                try { s.stop(); } catch(e) {}
+            });
+            this.activeSources.set(id, []);
+        }
     }
 }
 

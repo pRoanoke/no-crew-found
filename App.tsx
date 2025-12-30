@@ -14,6 +14,7 @@ const LoadingScreen = () => (
         <div className="w-64 h-1 bg-slate-800 rounded-full overflow-hidden">
             <div className="h-full bg-emerald-500 animate-[loading_1.5s_ease-in-out_infinite] w-1/2 origin-left"></div>
         </div>
+        <div className="mt-2 text-xs text-slate-500 font-mono">Caching Audio Assets...</div>
         <style>{`
             @keyframes loading {
                 0% { transform: translateX(-150%); }
@@ -117,8 +118,12 @@ const App: React.FC = () => {
   // --- TRANSITION LOGIC ---
   const transitionToGame = () => {
       setIsLoading(true);
+      
       // Use setTimeout to release the thread and allow React to render the LoadingScreen
-      setTimeout(() => {
+      setTimeout(async () => {
+          // Preload all audio assets while loading screen is visible
+          await audioManager.preloadAll();
+
           setGameState('PLAYING');
           engine.setPaused(false);
           
