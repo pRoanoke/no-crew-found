@@ -92,7 +92,7 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
     const handleConstruct = (type: 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR', dir?: any) => {
         if (selectedStorageIndex !== null && selectedGridType) {
             engine.constructBuilding(selectedGridType, selectedStorageIndex, type, dir);
-            onClose(); // Close to refresh/re-open with building modal if needed (handled by GameModals re-render potentially or user click again)
+            onClose(); 
         }
     };
 
@@ -140,7 +140,7 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
                  {upgradeButton}
                  
                  {/* Construction Section */}
-                 {isConstructibleZone && (
+                 {isConstructibleZone && !cell?.building && (
                      <div className={`mt-4 pt-4 border-t border-slate-700 ${!hasManuscript ? 'opacity-50' : ''}`}>
                          <div className="flex justify-between items-center mb-2">
                             <span className="text-xs font-bold uppercase tracking-widest text-slate-400">Construction Protocols</span>
@@ -202,6 +202,17 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
                                  Requires Manuscript
                              </div>
                          )}
+                     </div>
+                 )}
+                 
+                 {cell?.building && selectedStorageIndex !== null && selectedGridType && (
+                     <div className="mt-4 pt-4 border-t border-slate-700">
+                         <button 
+                            onClick={() => { engine.demolishBuilding(selectedGridType, selectedStorageIndex); onClose(); }} 
+                            className="w-full py-2 bg-red-900/30 hover:bg-red-800 border border-red-800 rounded text-red-300 text-xs font-bold uppercase tracking-wider"
+                         >
+                             DEMOLISH BUILDING
+                         </button>
                      </div>
                  )}
                  

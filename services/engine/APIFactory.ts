@@ -3,7 +3,9 @@ import { GameState, Bot, Manipulator, GridCell } from '../../types';
 import {
     CELL_SIZE, BASE_BOT_CAPACITY, BOT_CAPACITY_INC, BASE_BUFFER_STACK, BUFFER_STACK_INC,
     BASE_STACK_LIMIT, STACK_LIMIT_INC, BUFFER_GRID_WIDTH, BUFFER_GRID_HEIGHT,
-    ENGINE_GRID_WIDTH, ENGINE_GRID_HEIGHT, HALLWAY_GRID_WIDTH, HALLWAY_GRID_HEIGHT, BUFFER_START_X, BUFFER_START_Y
+    ENGINE_GRID_WIDTH, ENGINE_GRID_HEIGHT, HALLWAY_GRID_WIDTH, HALLWAY_GRID_HEIGHT, BUFFER_START_X, BUFFER_START_Y,
+    BUFFER_COLS, BUFFER_ROWS, ENGINE_COLS, ENGINE_ROWS, STORAGE_COLS, STORAGE_ROWS,
+    QUARTERS_COLS, QUARTERS_ROWS, LAB_COLS, LAB_ROWS, MINING_COLS, MINING_ROWS, HALLWAY_LENGTH_TILES, HALLWAY_WIDTH_TILES
 } from '../../constants';
 import { WorldHelper } from './WorldHelper';
 import { IEngineCallbacks } from './BotSystem';
@@ -111,11 +113,6 @@ export class APIFactory {
                 const c = WorldHelper.getCellAt(state, bot.pos.x + dx, bot.pos.y + dy);
                 return !!(c && c.cell.unlocked);
             },
-            scanBuffer: () => {
-                const c = state.bufferGrid.find(c => c.items.length > 0);
-                if (c) return { x: c.x, y: c.y, count: c.items.length };
-                return { x: BUFFER_START_X + BUFFER_GRID_WIDTH/2, y: BUFFER_START_Y + BUFFER_GRID_HEIGHT/2, count: 0 };
-            },
             getGridPos: () => {
                 const info = WorldHelper.getCellAt(state, bot.pos.x, bot.pos.y);
                 if (!info) return null;
@@ -183,10 +180,51 @@ export class APIFactory {
                 totalItems: grid.reduce((a,c) => a + c.items.length, 0)
             };
         };
+        
         return {
             buffer: getStats(state.bufferGrid, BUFFER_GRID_WIDTH, BUFFER_GRID_HEIGHT, BASE_BUFFER_STACK, state.bufferStackLevel, BUFFER_STACK_INC),
             engine: { ...getStats(state.engineGrid, ENGINE_GRID_WIDTH, ENGINE_GRID_HEIGHT, BASE_STACK_LIMIT, state.stackLevel, STACK_LIMIT_INC), fuel: state.fuel, maxFuel: state.maxFuel },
-            hallway: { width: HALLWAY_GRID_WIDTH / CELL_SIZE, height: HALLWAY_GRID_HEIGHT / CELL_SIZE }
+            hallway: { width: HALLWAY_GRID_WIDTH / CELL_SIZE, height: HALLWAY_GRID_HEIGHT / CELL_SIZE },
+            
+            inspect: (roomName: string) => {
+                let grid: GridCell[] = [];
+                let cols = 0;
+                let rows = 0;
+
+                switch(roomName) {
+                    case 'buffer': grid = state.bufferGrid; cols = BUFFER_COLS; rows = BUFFER_ROWS; break;
+                    case 'engine': grid = state.engineGrid; cols = ENGINE_COLS; rows = ENGINE_ROWS; break;
+                    case 'storage': grid = state.storageGrid; cols = STORAGE_COLS; rows = STORAGE_ROWS; break;
+                    case 'quarters': grid = state.quartersGrid; cols = QUARTERS_COLS; rows = QUARTERS_ROWS; break;
+                    case 'lab': grid = state.labGrid; cols = LAB_COLS; rows = LAB_ROWS; break;
+                    case 'mining': grid = state.miningGrid; cols = MINING_COLS; rows = MINING_ROWS; break;
+                    case 'hallway': grid = state.hallwayGrid; cols = HALLWAY_LENGTH_TILES; rows = HALLWAY_WIDTH_TILES; break;
+                    default: return [];
+                }
+
+                if (!grid || grid.length === 0) return [];
+
+                // Create 2D Matrix
+                const matrix: any[][] = [];
+                for(let r=0; r<rows; r++) {
+                    const row: any[] = [];
+                    for(let c=0; c<cols; c++) {
+                        const index = r * cols + c;
+                        const cell = grid[index];
+                        if (cell) {
+                            row.push({
+                                type: roomName,
+                                items: JSON.parse(JSON.stringify(cell.items)), // Deep Copy for safety
+                                building: cell.building ? { type: cell.building.type, status: cell.building.status } : undefined
+                            });
+                        } else {
+                            row.push(null);
+                        }
+                    }
+                    matrix.push(row);
+                }
+                return matrix;
+            }
         };
     }
 }

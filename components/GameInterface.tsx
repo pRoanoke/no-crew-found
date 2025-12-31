@@ -34,6 +34,7 @@ interface GameInterfaceProps {
     onSelectStorage: (type: any, index: number) => void;
     onSelectBot: (id: string | null) => void;
     selectedBotId: string | null;
+    onEditorReady?: () => void;
 }
 
 const GameInterface: React.FC<GameInterfaceProps> = ({ 
@@ -41,9 +42,10 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
     state, 
     actions, 
     onOpenModal, 
-    onSelectStorage,
+    onSelectStorage, 
     onSelectBot,
-    selectedBotId
+    selectedBotId,
+    onEditorReady
 }) => {
     // --- LAYOUT STATE ---
     const [editorWidth, setEditorWidth] = useState(600); 
@@ -51,26 +53,18 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
     const [activeTab, setActiveTab] = useState<string>('manipulator');
     const [showSensor, setShowSensor] = useState(false);
 
-    // --- LAZY LOAD / ANIMATION STATE ---
     const showEditor = state.flags.editorUnlocked;
-    const [editorReady, setEditorReady] = useState(false);
+    
+    // Animation Completion state (used by Tutorial to anchor popups correctly after slide-in)
     const [animComplete, setAnimComplete] = useState(false);
-
-    // If editor gets locked (re-roll/new game), reset ready state
     useEffect(() => {
-        if (!showEditor) {
-            setEditorReady(false);
+        if (showEditor) {
+            const t = setTimeout(() => setAnimComplete(true), 600); // Match CSS duration
+            return () => clearTimeout(t);
+        } else {
             setAnimComplete(false);
         }
     }, [showEditor]);
-
-    // Trigger animation complete after CSS transition (500ms)
-    useEffect(() => {
-        if (editorReady && showEditor) {
-            const t = setTimeout(() => setAnimComplete(true), 600);
-            return () => clearTimeout(t);
-        }
-    }, [editorReady, showEditor]);
 
     // --- SYNC SELECTION & TABS ---
     // If parent selects a bot (e.g. via discovery event), switch tab to it
@@ -201,10 +195,9 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
     // Always show HUD if a bot is selected and visible
     const shouldShowHUD = selectedBot !== null;
 
-    // EDITOR WIDTH LOGIC
-    // We only set width if it is unlocked AND fully mounted.
-    // This allows the heavy CodeEditor to mount invisibly (width 0) first, avoiding jank during animation.
-    const currentEditorWidth = (showEditor && editorReady) ? editorWidth : 0;
+    // EDITOR VISIBILITY
+    // We control width via CSS. The component is always rendered if unlocked to ensure state persistence and readiness.
+    const currentEditorWidth = showEditor ? editorWidth : 0;
 
     return (
         <div className="flex h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans relative">
@@ -271,7 +264,11 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                 className={`flex flex-col h-full bg-slate-900 border-l border-slate-700 overflow-hidden ${!isResizing ? 'transition-[width] duration-500 ease-out' : ''}`}
                 style={{ width: currentEditorWidth }}
             >
-                {/* LAZY RENDER: Only render content if unlocked. This ensures mounting happens 'on demand' or is maintained if already open. */}
+                {/* 
+                    We render the CodeEditor component immediately if unlocked.
+                    Because App.tsx now mounts GameInterface behind the loading screen,
+                    Monaco has time to initialize and stabilize before being revealed to the user.
+                */}
                 {showEditor && (
                     <>
                         <div className="flex-1 overflow-hidden relative">
@@ -305,7 +302,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                                 firstBotFound={state.flags.firstBotFound}
                                 editorWidth={editorWidth}
                                 onToggleBotRollback={(id) => { engine.setBotRollback(id, !engine.state.bots.find(b => b.id === id)?.rollback); actions.setBots([...engine.state.bots]); }}
-                                onReady={() => setEditorReady(true)}
+                                onReady={onEditorReady}
                             />
                         </div>
                         

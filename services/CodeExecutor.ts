@@ -22,6 +22,7 @@ export class CodeExecutor {
     code: string,
     globalCode: string,
     manipulatorCtx: any,
+    roomsCtx: any, // Added roomsCtx
     logError: (msg: string) => void,
     logUser: (msg: string) => void
   ): Promise<boolean> {
@@ -32,6 +33,7 @@ export class CodeExecutor {
       
       const func = new AsyncFunction(
         'manipulator', 
+        'rooms', // Inject rooms
         'console',
         'ItemType', // Inject constants
         'window', 
@@ -50,12 +52,11 @@ export class CodeExecutor {
         info: (...args: any[]) => logUser(args.map(CodeExecutor.serialize).join(' ')),
       };
 
-      await func(manipulatorCtx, safeConsole, ResourceType, undefined, undefined, undefined, undefined, undefined, undefined);
+      await func(manipulatorCtx, roomsCtx, safeConsole, ResourceType, undefined, undefined, undefined, undefined, undefined, undefined);
       return true;
 
     } catch (e: any) {
       if (e === 'EXIT_THREAD') return true;
-      // FIX: Handle string throws (from Promise.reject) correctly
       const msg = e instanceof Error ? e.message : String(e);
       logError(msg);
       return false;
@@ -110,7 +111,6 @@ export class CodeExecutor {
           return { time: 0, success: true };
       }
       
-      // FIX: Handle string throws correctly
       const msg = e instanceof Error ? e.message : String(e);
       logError(msg);
       return { time: 0, success: false };

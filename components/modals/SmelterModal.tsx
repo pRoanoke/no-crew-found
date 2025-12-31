@@ -5,9 +5,10 @@ import { Building } from '../../types';
 interface SmelterModalProps {
     building: Building;
     onClose: () => void;
+    onDemolish?: () => void;
 }
 
-const SmelterModal: React.FC<SmelterModalProps> = ({ building, onClose }) => {
+const SmelterModal: React.FC<SmelterModalProps> = ({ building, onClose, onDemolish }) => {
     const isSmelter = building.type === 'SMELTERY';
     const title = isSmelter ? 'ORE SMELTERY' : 'ASSEMBLER UNIT';
     const color = isSmelter ? 'text-orange-400' : 'text-blue-400';
@@ -68,9 +69,16 @@ const SmelterModal: React.FC<SmelterModalProps> = ({ building, onClose }) => {
                     <span className="text-white font-bold">System Note:</span> Use <code className="bg-black/30 px-1 rounded text-emerald-400">bot.drop()</code> to feed items into the Input Buffer. The machine will automatically process valid recipes. Use <code className="bg-black/30 px-1 rounded text-emerald-400">bot.take()</code> to retrieve finished goods from the Output Buffer.
                 </div>
 
-                <button onClick={onClose} className="w-full py-3 bg-slate-800 hover:bg-slate-700 rounded text-white font-bold mt-6 transition-colors border border-slate-600">
-                    CLOSE TERMINAL
-                </button>
+                <div className="flex gap-2 mt-6">
+                    {onDemolish && (
+                        <button onClick={() => { onDemolish(); onClose(); }} className="flex-1 py-3 bg-red-900/50 hover:bg-red-700 text-red-200 hover:text-white font-bold rounded transition-colors border border-red-800 text-xs">
+                            DEMOLISH
+                        </button>
+                    )}
+                    <button onClick={onClose} className="flex-[2] py-3 bg-slate-800 hover:bg-slate-700 rounded text-white font-bold transition-colors border border-slate-600">
+                        CLOSE TERMINAL
+                    </button>
+                </div>
             </div>
         </div>
     );

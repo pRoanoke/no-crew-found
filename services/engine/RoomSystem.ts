@@ -35,6 +35,13 @@ export class RoomSystem {
                     // Initialize progress if needed
                     if (typeof conv.progress !== 'number') conv.progress = 0;
 
+                    // 0. SELF PICKUP (Priority): If item dropped on this tile, grab it
+                    if (!conv.holding && cell.items.length > 0) {
+                        conv.holding = cell.items.shift() || null;
+                        conv.progress = 0;
+                        return; // Action taken
+                    }
+
                     // 1. PUSH LOGIC (If holding item)
                     if (conv.holding) {
                         // Move item along belt
@@ -89,8 +96,9 @@ export class RoomSystem {
                     } 
                     
                     // 2. PULL LOGIC (If empty)
-                    // We check BEHIND the conveyor to pull from Machines or Floor
-                    // We do NOT pull from other conveyors (they push to us)
+                    // We check BEHIND the conveyor to pull from Machines
+                    // NOTE: We do NOT pull from other conveyors (they push to us)
+                    // NOTE: We do NOT pull from floor items on neighbor tiles (only from machines)
                     if (!conv.holding) {
                         const backDir = RoomSystem.getOppositeDir(conv.direction);
                         const source = WorldHelper.getNeighbor(state, cell, backDir);
@@ -105,11 +113,6 @@ export class RoomSystem {
                                         conv.progress = 0;
                                     }
                                 }
-                            }
-                            // Source is Floor Items
-                            else if (source.cell.items.length > 0) {
-                                conv.holding = source.cell.items.pop() || null;
-                                conv.progress = 0;
                             }
                         }
                     }

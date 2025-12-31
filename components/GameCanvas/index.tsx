@@ -267,8 +267,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             drawShipHull(ctx);
             
             const isBroken = s.manipulator.crashed;
-            // Only show sensor if explicitly toggled AND Editor is unlocked (Phase 2+)
-            drawManipulator(ctx, s.manipulator, showSensor && editorUnlocked && engine.state.flags.seenTutorials.includes('MANIPULATOR_INTRO'), !!isBroken);
+            // Draw manipulator with simple visibility check (removed strict tutorial check to allow experienced mode visibility)
+            drawManipulator(ctx, s.manipulator, showSensor && editorUnlocked, !!isBroken);
 
             ctx.restore(); 
             reqIdRef.current = requestAnimationFrame(render);
@@ -280,12 +280,47 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     // HUD Logic
     const selectedBot = selectedBotId ? engine.state.bots.find(b => b.id === selectedBotId) : null;
     
-    // Always keep HUD visible if a bot is selected, so Manual Controls are available even during automation
+    // Always show HUD if a bot is selected and visible
     const shouldShowHUD = isHUDVisible && selectedBot;
     const shouldShowControls = editorUnlocked || controlsVisible;
 
+    // --- TUTORIAL ANCHOR POSITIONING ---
+    // Helper to calculate CSS position from Game World Coords
+    const getScreenPos = (worldX: number, worldY: number) => {
+        const transX = worldX - (CANVAS_WIDTH / 2) + panOffset.x;
+        const transY = worldY - (CANVAS_HEIGHT / 2) + panOffset.y;
+        const scaledX = transX * zoom;
+        const scaledY = transY * zoom;
+        const finalX = scaledX + (viewSize.w / 2);
+        const finalY = scaledY + (viewSize.h / 2);
+        return { top: finalY, left: finalX };
+    };
+
+    // Find Bot Beta
+    const botBeta = engine.state.bots.find(b => b.id === 'bot-beta');
+    const chestCell = engine.state.quartersGrid.find(c => c.items.some(i => i.id === 'manuscript-chest'));
+    
+    const botBetaPos = botBeta ? getScreenPos(botBeta.pos.x, botBeta.pos.y) : { top: 0, left: 0 };
+    const chestPos = chestCell ? getScreenPos(chestCell.x, chestCell.y) : { top: 0, left: 0 };
+
     return (
         <div ref={containerRef} className="w-full h-full relative overflow-hidden bg-slate-950">
+            {/* Tutorial Anchors (Invisible targets for overlay) */}
+            {botBeta && (
+                <div 
+                    id="loc-bot-beta" 
+                    className="absolute w-8 h-8 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                    style={{ top: botBetaPos.top, left: botBetaPos.left }} 
+                />
+            )}
+            {chestCell && (
+                <div 
+                    id="loc-chest" 
+                    className="absolute w-8 h-8 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                    style={{ top: chestPos.top, left: chestPos.left }} 
+                />
+            )}
+
             <canvas ref={canvasRef} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseLeave} className="block touch-none" style={{ cursor: cursorStyle }} />
             {paused && <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10"><div className="bg-black/60 backdrop-blur text-white px-8 py-4 rounded-lg border border-white/10 shadow-2xl animate-pulse text-center"><div className="text-2xl font-bold tracking-widest uppercase">System Paused</div><div className="text-xs text-slate-400 mt-1">Click RESUME to continue</div></div></div>}
             

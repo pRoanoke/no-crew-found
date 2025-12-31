@@ -369,7 +369,7 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
     if (state.flags.storageUnlocked && !state.flags.manuscriptFound && !hasSeen('TUTORIAL_MANUSCRIPT_HINT')) {
         const MANUSCRIPT_STEPS: TutorialStep[] = [
             {
-                targetId: 'game-canvas-container', // Main Canvas Area
+                targetId: 'loc-bot-beta', // Targets the specific Bot Beta tile
                 title: 'New Unit Detected',
                 position: 'right',
                 text: (
@@ -380,7 +380,7 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
                 )
             },
             {
-                targetId: 'game-canvas-container', // Main Canvas Area
+                targetId: 'loc-chest', // Targets the specific Chest tile
                 title: 'Secure Cache Detected',
                 position: 'right',
                 text: (

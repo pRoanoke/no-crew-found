@@ -208,14 +208,45 @@ const gridY = Math.floor(bot.y / TILE_SIZE);`
     { title: "check", signature: "check(): { type: RoomType, items: string[] }", desc: "Returns current room type and item types.", isAsync: false, example: `const info = bot.check();` },
     { title: "canMove", signature: "canMove(dir: Direction): boolean", desc: "Returns true if direction is passable.", isAsync: false, example: `if (bot.canMove('up')) { ... }` },
     { title: "inspect", signature: "inspect(): InspectResult", desc: "Returns info about all 4 adjacent tiles.", isAsync: false, example: `const radar = bot.inspect();\nif (radar.up.type !== 'wall') ...` },
-    { title: "scanBuffer", signature: "scanBuffer(): {x, y, count} | null", desc: "Returns coordinates of the Buffer tile.", isAsync: false, example: `const buffer = bot.scanBuffer();` },
-    { title: "getGridPos", signature: "getGridPos(): {room: RoomType, col, row} | null", desc: "Returns grid coordinates relative to current room.", isAsync: false, example: `const pos = bot.getGridPos();` }
+    { title: "getGridPos", signature: "getGridPos(): {room: RoomType, col, row} | null", desc: "Returns grid coordinates relative to current room.", isAsync: false, example: `const pos = bot.getGridPos();` },
+    { title: "findItems", signature: "findItems(type: ItemType): SearchResult[]", desc: "Scans ALL unlocked rooms for specific items. Returns list of locations sorted by distance.", isAsync: false, example: `const ironLocs = bot.findItems(ItemType.IRON);` }
   ],
   PROPERTIES: [
     { title: "bot.x / bot.y", desc: "World pixel coordinates.", example: `if (bot.x > 500) ...` },
     { title: "bot.carry", desc: "Current load count.", example: `if (bot.carry >= bot.capacity) ...` },
     { title: "bot.capacity", desc: "Max load capacity.", example: `console.log(bot.capacity);` },
     { title: "bot.id", desc: "Unique Bot ID.", example: `console.log(bot.id);` }
+  ],
+  GAME_API: [
+    { title: "Global Methods", type: "intro", content: "These methods are provided by the game OS and are available in ALL scopes (Bots, Manipulator, and Global Lib)." },
+    { 
+        title: "rooms.inspect(roomName)", 
+        desc: "Returns a 2D matrix of TileInfo for a specific room. Useful for writing advanced pathfinding or scanning algorithms.", 
+        example: `const storageMap = rooms.inspect('storage');
+// Check top-left cell
+console.log(storageMap[0][0].items);`
+    },
+    { 
+        title: "console.log(msg)", 
+        desc: "Prints message to the system log panel.", 
+        example: `console.log("Hello World");`
+    }
+  ],
+  GLOBAL_LIB: [
+    { title: "Global Shared Library", type: "intro", content: "The **Global Lib** tab is a special file. Any function or variable you define here is accessible by **ALL** Bots and the Manipulator.\n\nUse it to store helper functions like `getDistance`, `findClosest`, or shared configuration." },
+    { title: "Usage Example", type: "code", code: `// IN GLOBAL LIB TAB:
+function isFull(bot) {
+    return bot.carry >= bot.capacity;
+}
+
+// IN BOT TAB:
+if (isFull(bot)) {
+    await bot.drop();
+}` }
+  ],
+  MANIPULATOR: [
+    { title: "sensor", signature: "sensor(): Resource[]", desc: "Returns array of floating resources in range.", isAsync: false, example: `const res = manipulator.sensor();` },
+    { title: "grab", signature: "grab(resource: Resource): Promise<boolean>", desc: "Extends arm to grab a resource.", isAsync: true, example: `if (res.length) await manipulator.grab(res[0]);` }
   ],
   TYPES: [
     { 
@@ -261,22 +292,6 @@ const gridY = Math.floor(bot.y / TILE_SIZE);`
 }`
     }
   ],
-  GLOBAL: [
-    { title: "Global Shared Library", type: "intro", content: "The **Global Lib** tab is a special file. Any function or variable you define here is accessible by **ALL** Bots and the Manipulator.\n\nUse it to store helper functions like `getDistance`, `findClosest`, or shared configuration." },
-    { title: "Usage Example", type: "code", code: `// IN GLOBAL LIB TAB:
-function isFull(bot) {
-    return bot.carry >= bot.capacity;
-}
-
-// IN BOT TAB:
-if (isFull(bot)) {
-    await bot.drop();
-}` }
-  ],
-  MANIPULATOR: [
-    { title: "sensor", signature: "sensor(): Resource[]", desc: "Returns array of floating resources in range.", isAsync: false, example: `const res = manipulator.sensor();` },
-    { title: "grab", signature: "grab(resource: Resource): Promise<boolean>", desc: "Extends arm to grab a resource.", isAsync: true, example: `if (res.length) await manipulator.grab(res[0]);` }
-  ]
 };
 
 // Helper: Resolve keyword to Category
@@ -287,10 +302,11 @@ export const resolveDocsCategory = (keyword: string): string | null => {
     // Check main sections
     const sections: Record<string, string[]> = {
         'ACTIONS': ['move', 'take', 'drop', 'takeOne', 'dropOne', 'wait', 'waitFor'],
-        'SENSORS': ['peekTile', 'check', 'canMove', 'inspect', 'scanBuffer', 'getGridPos'],
+        'SENSORS': ['peekTile', 'check', 'canMove', 'inspect', 'getGridPos', 'findItems'],
         'PROPERTIES': ['x', 'y', 'carry', 'capacity', 'id'],
         'MANIPULATOR': ['sensor', 'grab'],
-        'TYPES': ['Item', 'ItemType', 'TileInfo', 'InspectResult', 'Direction', 'RoomType', 'Resource']
+        'TYPES': ['Item', 'ItemType', 'TileInfo', 'InspectResult', 'Direction', 'RoomType', 'Resource'],
+        'GAME_API': ['rooms', 'console']
     };
 
     for (const [cat, keys] of Object.entries(sections)) {

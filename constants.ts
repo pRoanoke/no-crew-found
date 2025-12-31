@@ -177,6 +177,7 @@ export const DEFAULT_MANIPULATOR_CODE = `
 
 // Use the Global Library helper
 await scanAndGrab(ItemType.CARBONITE);
+await scanAndGrab(ItemType.IRON);
 `.trim();
 
 export const DEFAULT_BOT_CODE_RECRUIT = `// UNIT: ALPHA
@@ -196,48 +197,28 @@ export const AUTOMATION_READY_CODE_RECRUIT = `// UNIT: ALPHA
 // > await bot.drop()
 `.trim();
 
-export const AUTOMATION_READY_CODE_EXP = `// UNIT: ALPHA
-// MISSION: RETRIEVE & REFUEL
-// AUTOMATIC CONTROL ESTABLISHED
-// PREVIOUS ACTIONS DETECTED
-
-// TODO: Implement refueling loop
-// 1. Check inventory (bot.carry)
-// 2. Navigate between 'buffer' and 'engine'
-// 3. Transfer resources
-
-// const info = bot.check();
-// ...
-`.trim();
-
-export const DEFAULT_BOT_CODE_EXP = `
-async function findAndMoveCarbonite() {
-    const items = bot.peekTile();
-
-    for (const item of items ) {
-        if (bot.capacity <= bot.carry) {
-            await fillEngineAndReturn(bot.getGridPos().col)
-        }
-        if (item.type === ItemType.CARBONITE) {
-            await bot.takeOne(item);
-        }
-    }
-}
-
+export const AUTOMATION_READY_CODE_EXP = `
 async function fillEngineAndReturn(extra) {
     for (let i = 0; i < 9 + extra; i++) await bot.move('left')
     await bot.drop();
     for (let i = 0; i < 9 + extra; i++) await bot.move('right')
 }
 
-await findAndMoveCarbonite()
-await bot.move('right')
-await findAndMoveCarbonite()
-await bot.move('down')
-await findAndMoveCarbonite()
-await bot.move('left')
-await findAndMoveCarbonite()
-await bot.move('up')
+await findAndGrab(bot, [{ type: ItemType.CARBONITE, count: 5 }])
+
+await fillEngineAndReturn(bot.getGridPos().col);
+`.trim();
+
+export const DEFAULT_BOT_CODE_EXP = `
+async function fillEngineAndReturn(extra) {
+    for (let i = 0; i < 9 + extra; i++) await bot.move('left')
+    await bot.drop();
+    for (let i = 0; i < 9 + extra; i++) await bot.move('right')
+}
+
+await findAndGrab(bot, [{ type: ItemType.CARBONITE, count: 5 }])
+
+await fillEngineAndReturn(bot.getGridPos().col);
 `.trim();
 
 export const DEFAULT_GLOBAL_CODE = `

@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Bot, Manipulator } from '../../types';
 import DocsOverlay from '../DocsOverlay';
-import { COMMON_DTS, BOT_DTS, MANIPULATOR_DTS } from '../../constants/dts';
+import { COMMON_DTS, BOT_DTS, MANIPULATOR_DTS, GLOBAL_LIB_DTS } from '../../constants/dts';
 
 import { EditorTabs } from './EditorTabs';
 import { EditorStatusBar } from './EditorStatusBar';
@@ -111,7 +111,8 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           apiSource += MANIPULATOR_DTS;
           apiUri = 'ts:runtime/manipulator.d.ts';
       } else if (tab === 'global') {
-          apiSource += COMMON_DTS; 
+          // Use the combined DTS for Global Lib
+          apiSource = GLOBAL_LIB_DTS; 
           apiUri = 'ts:runtime/global.d.ts';
       } else {
           apiSource += BOT_DTS;

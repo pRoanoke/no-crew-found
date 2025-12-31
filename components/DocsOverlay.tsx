@@ -134,7 +134,7 @@ const DocsOverlay: React.FC<DocsOverlayProps> = ({ onClose, activeTab, startCate
         if (startCategory) return startCategory;
         if (showTutorialBasics) return 'ACADEMY';
         if (activeTab === 'manipulator') return 'MANIPULATOR';
-        if (activeTab === 'global') return 'GLOBAL';
+        if (activeTab === 'global') return 'GLOBAL_LIB'; // Default to user lib
         return 'ESSENTIALS'; // Default to ESSENTIALS if bot found and not in tutorial mode
     };
 
@@ -223,10 +223,11 @@ const DocsOverlay: React.FC<DocsOverlayProps> = ({ onClose, activeTab, startCate
                         )}
 
                         <div>
-                            <div className="text-xs font-bold text-slate-500 uppercase tracking-widest px-4 mb-2">Other Systems</div>
+                            <div className="text-xs font-bold text-slate-500 uppercase tracking-widest px-4 mb-2">System</div>
                             <div className="space-y-1">
                                 {navItem('MANIPULATOR', 'Manipulator', '🏗️')}
-                                {navItem('GLOBAL', 'Global Lib', '🌍')}
+                                {navItem('GAME_API', 'Global API', '🌐')}
+                                {navItem('GLOBAL_LIB', 'Global Lib Tab', '📂')}
                             </div>
                         </div>
 

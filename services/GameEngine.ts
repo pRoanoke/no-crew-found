@@ -320,6 +320,42 @@ export class GameEngine {
       }
   }
 
+  public demolishBuilding(gridType: string, index: number) {
+      let grid = this.state.storageGrid;
+      if (gridType === 'quarters') grid = this.state.quartersGrid;
+      if (gridType === 'lab') grid = this.state.labGrid;
+      if (gridType === 'mining') grid = this.state.miningGrid;
+      if (gridType === 'hallway') grid = this.state.hallwayGrid;
+      if (gridType === 'buffer') grid = this.state.bufferGrid;
+
+      const cell = grid[index];
+      if (cell && cell.building) {
+          // Refund contents to floor
+          if (cell.building.inventory) cell.items.push(...cell.building.inventory);
+          if (cell.building.output) cell.items.push(...cell.building.output);
+          if (cell.building.holding) cell.items.push(cell.building.holding);
+          
+          cell.building = undefined;
+          this.log('Construction', 'Building Demolished', 'system');
+          this.saveGame();
+      }
+  }
+
+  public rotateConveyor(gridType: string, index: number, dir: 'up' | 'down' | 'left' | 'right') {
+      let grid = this.state.storageGrid;
+      if (gridType === 'quarters') grid = this.state.quartersGrid;
+      if (gridType === 'lab') grid = this.state.labGrid;
+      if (gridType === 'mining') grid = this.state.miningGrid;
+      if (gridType === 'hallway') grid = this.state.hallwayGrid;
+      if (gridType === 'buffer') grid = this.state.bufferGrid;
+
+      const cell = grid[index];
+      if (cell && cell.building && cell.building.type === 'CONVEYOR') {
+          cell.building.direction = dir;
+          this.saveGame();
+      }
+  }
+
   public triggerBotExecution(id: string, code?: string) {
       const bot = this.state.bots.find(b => b.id === id);
       if(bot) {
@@ -479,10 +515,6 @@ export class GameEngine {
       const last = this.state.logs[this.state.logs.length - 1];
       if (last && last.source === source && last.message === message && last.type === type) { last.count++; last.timestamp = Date.now(); } else { this.state.logs.push(entry); if (this.state.logs.length > 100) this.state.logs.shift(); }
       
-      // PERFORMANCE OPTIMIZATION:
-      // Do not call logCallback immediately. Mark as dirty.
-      // The update loop (or flushLogs) will handle broadcasting.
-      // Exception: If paused, flush immediately so manual actions appear.
       this.logsDirty = true;
       if (this.state.paused) {
           this.flushLogs();

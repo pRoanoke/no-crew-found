@@ -38,16 +38,16 @@ const HUD: React.FC<HUDProps> = ({
                 <p className="text-xs text-slate-400 select-none">Modular Automation Ship</p>
             </div>
             
-            <div className="flex gap-4 items-start pointer-events-auto transition-all duration-75">
+            <div className="flex gap-4 items-start transition-all duration-75">
                 {/* ZOOM CONTROLS */}
-                <div className="bg-slate-900/90 border border-slate-700 p-1 rounded flex gap-1 h-fit">
+                <div className="bg-slate-900/90 border border-slate-700 p-1 rounded flex gap-1 h-fit pointer-events-auto">
                     <button onClick={() => setZoom(Math.max(0.5, zoom - 0.1))} className="px-2 hover:bg-slate-700 text-slate-300">-</button>
                     <span className="text-xs text-slate-400 flex items-center select-none w-10 justify-center">{Math.round(zoom * 100)}%</span>
                     <button onClick={() => setZoom(Math.min(3.0, zoom + 0.1))} className="px-2 hover:bg-slate-700 text-slate-300">+</button>
                 </div>
 
                 {/* PAUSE BUTTON */}
-                <div className="bg-slate-900/90 border border-slate-700 p-1 rounded flex gap-1 h-fit items-center">
+                <div className="bg-slate-900/90 border border-slate-700 p-1 rounded flex gap-1 h-fit items-center pointer-events-auto">
                     <button 
                         onClick={togglePause} 
                         className={`px-3 py-1 text-xs rounded font-bold min-w-[80px] ${
@@ -63,7 +63,7 @@ const HUD: React.FC<HUDProps> = ({
                 </div>
 
                 {/* SYSTEM WIDGET */}
-                <div className="bg-slate-900/95 backdrop-blur border border-slate-700 rounded-lg shadow-lg shadow-purple-900/20 w-64 overflow-hidden">
+                <div className="bg-slate-900/95 backdrop-blur border border-slate-700 rounded-lg shadow-lg shadow-purple-900/20 w-64 overflow-hidden pointer-events-auto">
                     <div className="flex border-b border-slate-700">
                         <div className="flex-1 py-2 text-xs font-bold bg-slate-800 text-cyan-400 text-center select-none">
                         SYSTEMS

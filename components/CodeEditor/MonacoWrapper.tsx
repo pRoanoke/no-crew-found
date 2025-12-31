@@ -13,6 +13,7 @@ interface MonacoWrapperProps {
     onMount: (editor: any, monaco: any) => void;
     onSelectionChange: (text: string) => void;
     onValidate: (hasError: boolean) => void;
+    onReady?: () => void;
 }
 
 export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
@@ -24,12 +25,26 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
     onChange,
     onMount,
     onSelectionChange,
-    onValidate
+    onValidate,
+    onReady
 }) => {
     const editorRef = useRef<any>(null);
     const monacoRef = useRef<any>(null);
     const decorationsRef = useRef<any[]>([]);
     const lintDisposerRef = useRef<null | (() => void)>(null);
+
+    // Helper to ensure theme is applied
+    const ensureTheme = () => {
+        if (monacoRef.current && editorRef.current) {
+            monacoRef.current.editor.setTheme('void-dark');
+            editorRef.current.updateOptions({ theme: 'void-dark' }); // Force update options
+        }
+    };
+
+    // Force theme re-application when value changes or component updates
+    useEffect(() => {
+        ensureTheme();
+    });
 
     // Linting Setup
     const setupLinting = () => {
@@ -113,9 +128,12 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
         };
     };
 
-    // Re-bind linting when tab changes
+    // Re-bind linting & Theme when tab changes
     useEffect(() => {
         if (!editorRef.current || !monacoRef.current) return;
+        
+        ensureTheme();
+
         lintDisposerRef.current?.();
         lintDisposerRef.current = setupLinting();
         return () => {
@@ -152,7 +170,7 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
         editorRef.current = editor;
         monacoRef.current = monaco;
 
-        // Theme
+        // Define Theme
         monaco.editor.defineTheme('void-dark', {
             base: 'vs-dark',
             inherit: true,
@@ -162,7 +180,10 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
                 'editor.lineHighlightBackground': '#1e293b'
             }
         });
+        
+        // Set Theme immediately and Force Options
         monaco.editor.setTheme('void-dark');
+        editor.updateOptions({ theme: 'void-dark' });
 
         // JS Checking Config
         monaco.languages.typescript.javascriptDefaults.setCompilerOptions({
@@ -209,6 +230,14 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
 
         // Pass refs up
         onMount(editor, monaco);
+
+        // DELAY READY SIGNAL
+        // Wait a few frames to ensure theme applies and syntax highlighters catch up
+        setTimeout(() => {
+            ensureTheme(); // Force theme again
+            editor.layout();
+            if (onReady) onReady();
+        }, 150);
     };
 
     return (
@@ -221,6 +250,7 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
             value={value} 
             onChange={onChange} 
             onMount={handleEditorDidMount} 
+            loading={<div className="h-full w-full bg-slate-900" />}
             options={{ 
                 minimap: { enabled: false }, 
                 fontSize: 13, 

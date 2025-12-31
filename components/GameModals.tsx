@@ -13,6 +13,7 @@ import BotInspectorModal from './modals/BotInspectorModal';
 import StoryModal from './modals/StoryModal';
 import ManuscriptModal from './modals/ManuscriptModal';
 import SmelterModal from './modals/SmelterModal';
+import ConveyorModal from './modals/ConveyorModal';
 
 interface GameModalsProps {
   modalType: ModalType;
@@ -86,9 +87,21 @@ const GameModals: React.FC<GameModalsProps> = ({
 
           if (selectedStorageIndex !== null && gridToCheck[selectedStorageIndex]?.building) {
               const building = gridToCheck[selectedStorageIndex].building;
-              // Add Assembler modal logic here later if needed, for now reuse SmelterModal logic or make it generic
+              const demolishHandler = () => engine.demolishBuilding(selectedGridType || 'storage', selectedStorageIndex);
+              
+              if (building && building.type === 'CONVEYOR') {
+                  return (
+                      <ConveyorModal 
+                          building={building} 
+                          onClose={onClose} 
+                          onRotate={(dir) => engine.rotateConveyor(selectedGridType || 'storage', selectedStorageIndex, dir)}
+                          onDemolish={demolishHandler}
+                      />
+                  );
+              }
+              
               if (building && (building.type === 'SMELTERY' || building.type === 'ASSEMBLER')) {
-                  return <SmelterModal building={building} onClose={onClose} />;
+                  return <SmelterModal building={building} onClose={onClose} onDemolish={demolishHandler} />;
               }
           }
 

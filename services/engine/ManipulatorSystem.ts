@@ -77,18 +77,18 @@ export class ManipulatorSystem {
             }
         }
 
-        // Removed live target tracking block to allow predictive aiming in APIFactory to persist.
-        // If we constantly update targetPos to the resource's *current* position, the arm lags behind.
-
         // Logic Execution
         if (!man.isRunning && !state.pauseRequested && state.flags.tutorialComplete && state.flags.editorUnlocked) {
             if (man.crashed) return;
             man.isRunning = true;
             const api = APIFactory.createManipulatorAPI(man, state, cb);
+            const roomsAPI = APIFactory.createRoomsAPI(state); // Create Rooms API
+            
             CodeExecutor.executeManipulatorAsync(
                 state.manipulatorCode,
                 state.globalCode,
                 api,
+                roomsAPI, // Pass roomsAPI
                 (msg) => {
                     man.crashed = true;
                     man.errorMessage = msg;
