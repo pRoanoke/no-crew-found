@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Bot, Manipulator } from '../../types';
 import DocsOverlay from '../DocsOverlay';
 import { COMMON_DTS, BOT_DTS, MANIPULATOR_DTS, GLOBAL_LIB_DTS } from '../../constants/dts';
@@ -81,37 +81,45 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
 
   const editorRef = useRef<any>(null);
   const monacoRef = useRef<any>(null);
-  
-  const activeTabRef = useRef(activeTab);
-  activeTabRef.current = activeTab;
-
   const draftsRef = useRef<{ [key: string]: string }>({});
 
-  const isManipulator = activeTab === 'manipulator';
-  const isGlobal = activeTab === 'global';
-  const activeBot = bots.find(b => b.id === activeTab);
-  const isCompact = editorWidth < 650;
-
+  // DERIVED STATE PATTERN
+  // Sync tempCode immediately when activeTab changes during render to prevent stale prop flash
+  const [prevActiveTab, setPrevActiveTab] = useState(activeTab);
+  
   const getDeployedCode = (tabId: string) => {
      if (tabId === 'manipulator') return manipulatorCode;
      if (tabId === 'global') return globalCode;
      const bot = bots.find(b => b.id === tabId);
      return bot ? bot.code : '';
   };
+
+  if (activeTab !== prevActiveTab) {
+      setPrevActiveTab(activeTab);
+      // Synchronous update of tempCode
+      const draft = draftsRef.current[activeTab];
+      const code = draft !== undefined ? draft : getDeployedCode(activeTab);
+      setTempCode(code);
+      setExecutionLine(undefined);
+      setEditingTabId(null);
+  }
+
+  const isManipulator = activeTab === 'manipulator';
+  const isGlobal = activeTab === 'global';
+  const activeBot = bots.find(b => b.id === activeTab);
+  const isCompact = editorWidth < 650;
   
-  const registerTypes = (tab: string) => {
-      if (!monacoRef.current) return;
-      const monaco = monacoRef.current;
-      
-      const libs: { content: string; filePath?: string }[] = [];
+  // CALCULATE EXTRA LIBS
+  // This computes the exact d.ts needed for the current view and passes it down
+  const typeDefinitions = useMemo(() => {
+      const libs: { content: string; filePath: string }[] = [];
       let apiSource = COMMON_DTS;
       let apiUri = 'ts:runtime/common.d.ts';
 
-      if (tab === 'manipulator') {
+      if (activeTab === 'manipulator') {
           apiSource += MANIPULATOR_DTS;
           apiUri = 'ts:runtime/manipulator.d.ts';
-      } else if (tab === 'global') {
-          // Use the combined DTS for Global Lib
+      } else if (activeTab === 'global') {
           apiSource = GLOBAL_LIB_DTS; 
           apiUri = 'ts:runtime/global.d.ts';
       } else {
@@ -121,45 +129,14 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
 
       libs.push({ content: apiSource, filePath: apiUri });
 
-      if (tab !== 'global' && globalCode) {
+      if (activeTab !== 'global' && globalCode) {
           libs.push({
               content: globalCode,
               filePath: 'ts:runtime/global_user_lib.js' 
           });
       }
-      monaco.languages.typescript.javascriptDefaults.setExtraLibs(libs);
-  };
-
-  useEffect(() => {
-      if (monacoRef.current) {
-          registerTypes(activeTab);
-      }
+      return libs;
   }, [activeTab, globalCode]);
-
-  useEffect(() => {
-      const draft = draftsRef.current[activeTab];
-      if (draft !== undefined) setTempCode(draft);
-      else setTempCode(getDeployedCode(activeTab));
-      
-      setExecutionLine(undefined);
-      setEditingTabId(null);
-  }, [activeTab]);
-
-  // Handle Sync Error Check
-  const hasErrorsSync = () => {
-      if (!monacoRef.current || !editorRef.current) return false;
-      const model = editorRef.current.getModel();
-      if (!model) return false;
-      
-      const allMarkers = monacoRef.current.editor.getModelMarkers({ resource: model.uri });
-      const realErrors = allMarkers.filter((m: any) => {
-          if (m.severity !== 8) return false;
-          if (m.code == 1375 || m.code == '1375') return false;
-          if (m.code == 1378 || m.code == '1378') return false;
-          return true;
-      });
-      return realErrors.length > 0;
-  };
 
   useEffect(() => {
       const handler = (e: any) => {
@@ -194,8 +171,6 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   };
 
   const handleSave = () => {
-      if (hasErrors || hasErrorsSync()) return;
-
       if (isManipulator) {
           onUpdateManipulator(tempCode);
           draftsRef.current['manipulator_dirty'] = '';
@@ -212,11 +187,9 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   };
 
   const handleRun = () => {
-      // Direct sync check to prevent any invalid execution
-      if (hasErrors || hasErrorsSync()) return;
-      
+      // Allow saving even with errors, but block execution if critical
       if (selectedText) {
-          if (!isManipulator && !isGlobal) onRunSelectedBot(activeTab, selectedText);
+          if (!isManipulator && !isGlobal && !hasErrors) onRunSelectedBot(activeTab, selectedText);
           else handleSave();
           return;
       }
@@ -230,9 +203,9 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           } else {
               handleSave();
               if (activeBot.loop) {
-                   if (!activeBot.active) onToggleBotActive(activeBot.id);
+                   if (!activeBot.active && !hasErrors) onToggleBotActive(activeBot.id);
               } else {
-                   onTriggerBot(activeBot.id);
+                   if (!hasErrors) onTriggerBot(activeBot.id);
               }
           }
       }
@@ -283,6 +256,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                 value={tempCode}
                 defaultValue={getDeployedCode(activeTab)}
                 editorPath={editorPath}
+                typeDefinitions={typeDefinitions}
                 executionLine={executionLine}
                 onChange={handleEditorChange}
                 onSelectionChange={setSelectedText}
@@ -295,7 +269,6 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                 onMount={(editor, monaco) => {
                     editorRef.current = editor;
                     monacoRef.current = monaco;
-                    registerTypes(activeTabRef.current);
                     if(onReady) onReady();
                 }}
              />

@@ -101,7 +101,6 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[]) =>
                         ctx.save();
                         let offsetX = 0; let offsetY = 0;
                         const dist = 6;
-                        // Position logic omitted for brevity, same as previous
                         if (typesToShow.length === 2) { if (i === 0) { offsetX = -dist; offsetY = -dist; } if (i === 1) { offsetX = dist; offsetY = dist; } }
                         else { if (i === 0) { offsetX = -dist; offsetY = -dist; } if (i === 1) { offsetX = dist; offsetY = -dist; } if (i === 2) { offsetX = -dist; offsetY = dist; } if (i === 3) { offsetX = dist; offsetY = dist; } }
                         ctx.translate(c.x + offsetX, c.y + offsetY);
@@ -146,19 +145,18 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[]) =>
                 }
             } else if (c.building.type === 'CONVEYOR') {
                 const dir = c.building.direction || 'right';
-                
-                // ROTATION: We rotate the context so 'forward' is always Local Right (0 rad).
                 let rot = 0;
                 let backX = 0, backY = 0;
                 let leftX = 0, leftY = 0;
                 let rightX = 0, rightY = 0;
 
                 // Setup Neighbors relative to World Space
+                // Local "Forward" is Right (0 rad)
                 if (dir === 'right') { 
                     rot = 0; 
-                    backX = -CELL_SIZE; backY = 0; // World Left
-                    leftX = 0; leftY = -CELL_SIZE; // World Up
-                    rightX = 0; rightY = CELL_SIZE; // World Down
+                    backX = -CELL_SIZE; backY = 0; 
+                    leftX = 0; leftY = -CELL_SIZE; 
+                    rightX = 0; rightY = CELL_SIZE; 
                 } else if (dir === 'down') { 
                     rot = Math.PI/2; 
                     backX = 0; backY = -CELL_SIZE; 
@@ -180,23 +178,12 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[]) =>
                 const leftCell = getNeighbor(grid, c.x + leftX, c.y + leftY);
                 const rightCell = getNeighbor(grid, c.x + rightX, c.y + rightY);
 
-                // Helper: Check if neighbor outputs into us
-                // requiredDir is the direction the neighbor must be facing to point at us
                 const isInput = (n: GridCell | undefined, requiredDir: string) => {
                     if (!n) return false;
-                    // If it's a conveyor, it must face us
-                    if (n.building && n.building.type === 'CONVEYOR') {
-                        return n.building.direction === requiredDir;
-                    }
-                    // If it's a machine, assume it outputs to all sides (or at least back/front)
-                    // For simplicity, machines count as straight inputs usually, or handled by back check
+                    if (n.building && n.building.type === 'CONVEYOR') return n.building.direction === requiredDir;
                     return !!n.building; 
                 };
 
-                // Direction Maps
-                // If I am facing RIGHT:
-                // Left Neighbor (Up) needs to face DOWN to feed me.
-                // Right Neighbor (Down) needs to face UP to feed me.
                 const dirMap: any = {
                     'right': { left: 'down', right: 'up' },
                     'down': { left: 'left', right: 'right' },
@@ -205,14 +192,10 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[]) =>
                 };
                 
                 const myMap = dirMap[dir];
-                
-                // BACK INPUT PRIORITY: If back neighbor points to us, we are STRAIGHT.
-                // Back neighbor needs to face same dir as us to feed us from behind.
                 const hasBackInput = isInput(backCell, dir); 
                 const hasLeftInput = isInput(leftCell, myMap.left);
                 const hasRightInput = isInput(rightCell, myMap.right);
 
-                // Determine Bend: -1 (Left), 0 (Straight), 1 (Right)
                 let bend = 0;
                 if (!hasBackInput) {
                     if (hasLeftInput) bend = -1;
@@ -221,94 +204,91 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[]) =>
 
                 ctx.rotate(rot);
 
-                // Base Plate
-                ctx.fillStyle = '#1e293b'; 
+                // --- DRAWING LOGIC ---
+                // Base Plate (Darker to show it's a floor object)
+                ctx.fillStyle = '#0f172a'; // Darker Slate
                 ctx.fillRect(-12, -12, 24, 24);
-                ctx.strokeStyle = '#475569';
-                ctx.lineWidth = 2;
-
+                
                 const animOffset = (Date.now() / 20) % 10;
-
-                // --- DRAWING LOGIC (Local Space) ---
-                // Forward is Right (0,0 to 12,0).
-                // Left Input comes from Top (0,-12).
-                // Right Input comes from Bottom (0,12).
 
                 if (bend === 0) {
                     // STRAIGHT
+                    // Metal Plate Background
+                    ctx.fillStyle = '#334155';
+                    ctx.fillRect(-12, -10, 24, 20); // Slightly narrower than tile
+
+                    // Rails
                     ctx.fillStyle = '#64748b';
-                    ctx.fillRect(-12, -12, 24, 2); // Top Rail
-                    ctx.fillRect(-12, 10, 24, 2);  // Bottom Rail
+                    ctx.fillRect(-12, -12, 24, 3); // Top Rail
+                    ctx.fillRect(-12, 9, 24, 3);  // Bottom Rail
                     
-                    // Arrows
+                    // Moving Parts
                     ctx.beginPath();
-                    for(let i=-10; i<10; i+=10) {
-                        const x = i + animOffset;
-                        if (x > -12 && x < 12) {
-                            ctx.moveTo(x-2, -4); ctx.lineTo(x+2, 0); ctx.lineTo(x-2, 4);
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 1;
+                    for(let i=-10; i<14; i+=10) {
+                        const x = i + animOffset - 12; // Wrap logic
+                        const renderX = (x > 12) ? x - 24 : x;
+                        if (renderX > -12 && renderX < 12) {
+                            ctx.moveTo(renderX-2, -4); ctx.lineTo(renderX+2, 0); ctx.lineTo(renderX-2, 4);
                         }
                     }
                     ctx.stroke();
                 } 
                 else if (bend === -1) {
                     // LEFT TURN (Input Top -> Output Right)
-                    // Bezier Curve from (0, -12) to (12, 0) with Control (0, 0)
-                    // Rails follow offset Bezier roughly
                     
-                    // Main Path (Visual Guide)
-                    // ctx.beginPath(); ctx.moveTo(0, -12); ctx.quadraticCurveTo(0,0, 12,0); ctx.stroke();
+                    // Plate (Curve)
+                    ctx.fillStyle = '#334155';
+                    ctx.beginPath();
+                    ctx.moveTo(-12, -12);
+                    ctx.quadraticCurveTo(-10, 10, 12, 10); // Inner Edge
+                    ctx.lineTo(12, -12); // Corner
+                    ctx.lineTo(-12, -12);
+                    ctx.fill();
 
-                    // Outer Rail (Top-Left to Right-Top)
+                    // Outer Rail
                     ctx.fillStyle = '#64748b';
                     ctx.beginPath();
-                    // Start at Top Edge (-12), Left-ish (-10)
-                    ctx.moveTo(-10, -12);
-                    // Curve to Right Edge (12), Top-ish (-10)
+                    ctx.moveTo(-12, -12);
                     ctx.quadraticCurveTo(-10, -10, 12, -10);
-                    ctx.lineTo(12, -12); // Close shape for fill
-                    ctx.lineTo(-10, -12);
+                    ctx.lineTo(12, -12); // Fill corner
+                    ctx.lineTo(-12, -12);
                     ctx.fill();
 
-                    // Inner Rail (Center-ish to Bottom-ish) - Actually inside corner
-                    // Start Top (-12), Right-ish (10). Curve to Right (12), Bottom-ish (10)
+                    // Inner Rail
                     ctx.beginPath();
-                    ctx.moveTo(10, -12);
-                    ctx.quadraticCurveTo(10, 10, 12, 10);
-                    ctx.lineTo(12, 12); // Thickness
-                    ctx.quadraticCurveTo(8, 12, 8, -12);
+                    ctx.moveTo(12, 12);
+                    ctx.quadraticCurveTo(8, 8, -4, 12); // Smoother inner curve
+                    ctx.lineTo(12, 12);
                     ctx.fill();
 
-                    // Arrows on Curve
+                    // Arrows
                     const tVal = (Date.now() % 1000) / 1000;
-                    // Visualize point on Quad Curve P(t) = (1-t)^2 P0 + 2(1-t)t P1 + t^2 P2
-                    // P0=(0, -12), P1=(0,0), P2=(12,0)
                     const drawArrowAt = (t: number) => {
+                        // Quadratic Bezier from Top(-12) to Right(12)
+                        // P0=(0, -12), P1=(0,0), P2=(12,0)
+                        // Using a slightly offset curve for the arrows to be centered
                         const inv = 1 - t;
-                        const x = (inv*inv)*0 + 2*inv*t*0 + t*t*12;
-                        const y = (inv*inv)*(-12) + 2*inv*t*0 + t*t*0;
-                        // Tangent/Rotation
-                        // dx/dt = 2(1-t)(P1-P0) + 2t(P2-P1)
-                        const tx = 2*inv*0 + 2*t*12; // 24t
-                        const ty = 2*inv*12 + 2*t*0; // 24(1-t)
-                        const angle = Math.atan2(ty, tx); // Note: dy is positive down here? -12 to 0 is +12. 
-                        // Actually P0 y is -12. P1 y is 0. 
-                        // Derivative of y: 2*inv*(0 - (-12)) + 2*t*(0-0) = 24(1-t). Positive.
+                        const x = t*t*12;
+                        const y = (inv*inv)*(-12);
                         
+                        // Tangent approximation
+                        const nextT = t + 0.01;
+                        const nextInv = 1 - nextT;
+                        const nextX = nextT*nextT*12;
+                        const nextY = (nextInv*nextInv)*(-12);
+                        const angle = Math.atan2(nextY - y, nextX - x);
+
                         ctx.save();
                         ctx.translate(x, y);
-                        ctx.rotate(Math.atan2(ty, tx)); // This might point wrong?
-                        // Let's brute force angle visually: Top (-12) to Right (0). 
-                        // At start, moving Down (+y). At end, moving Right (+x).
-                        // atan2(ty, tx) -> atan2(1, 0) = 90deg? 
-                        // dx is 0 at start. dy is 24. Atan2(24,0) = 90deg. Yes.
-                        
+                        ctx.rotate(angle);
                         ctx.beginPath();
+                        ctx.strokeStyle = '#94a3b8';
                         ctx.moveTo(-2, -4); ctx.lineTo(2, 0); ctx.lineTo(-2, 4);
                         ctx.stroke();
                         ctx.restore();
                     };
-                    
-                    // Draw 3 arrows
                     for(let k=0; k<3; k++) {
                         let t = (tVal + k*0.33) % 1.0;
                         drawArrowAt(t);
@@ -316,42 +296,51 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[]) =>
                 }
                 else if (bend === 1) {
                     // RIGHT TURN (Input Bottom -> Output Right)
-                    // P0=(0, 12), P1=(0,0), P2=(12,0)
                     
-                    // Outer Rail (Bottom-Left to Right-Bottom)
-                    ctx.fillStyle = '#64748b';
+                    // Plate
+                    ctx.fillStyle = '#334155';
                     ctx.beginPath();
-                    ctx.moveTo(-10, 12);
-                    ctx.quadraticCurveTo(-10, 10, 12, 10);
+                    ctx.moveTo(-12, 12);
+                    ctx.quadraticCurveTo(-10, -10, 12, -10);
                     ctx.lineTo(12, 12);
-                    ctx.lineTo(-10, 12);
+                    ctx.lineTo(-12, 12);
                     ctx.fill();
 
-                    // Inner Rail (Top Right corner effectively)
+                    // Outer Rail
+                    ctx.fillStyle = '#64748b';
                     ctx.beginPath();
-                    ctx.moveTo(10, 12);
-                    ctx.quadraticCurveTo(10, -10, 12, -10);
+                    ctx.moveTo(-12, 12);
+                    ctx.quadraticCurveTo(-10, 10, 12, 10);
+                    ctx.lineTo(12, 12);
+                    ctx.lineTo(-12, 12);
+                    ctx.fill();
+
+                    // Inner Rail
+                    ctx.beginPath();
+                    ctx.moveTo(12, -12);
+                    ctx.quadraticCurveTo(8, -8, -4, -12);
                     ctx.lineTo(12, -12);
-                    ctx.quadraticCurveTo(8, -12, 8, 12);
                     ctx.fill();
 
                     // Arrows
                     const tVal = (Date.now() % 1000) / 1000;
                     const drawArrowAt = (t: number) => {
+                        // P0=(0, 12), P1=(0,0), P2=(12,0)
                         const inv = 1 - t;
-                        const x = t*t*12; // Same x calc
-                        const y = (inv*inv)*(12); // Starts at 12, goes to 0
+                        const x = t*t*12;
+                        const y = (inv*inv)*(12);
                         
-                        // Derivative
-                        // x' = 24t
-                        // y' = 2*inv*(0 - 12) + 0 = -24(1-t). Moving UP (Negative Y).
-                        const tx = 24*t;
-                        const ty = -24*inv;
+                        const nextT = t + 0.01;
+                        const nextInv = 1 - nextT;
+                        const nextX = nextT*nextT*12;
+                        const nextY = (nextInv*nextInv)*(12);
+                        const angle = Math.atan2(nextY - y, nextX - x);
 
                         ctx.save();
                         ctx.translate(x, y);
-                        ctx.rotate(Math.atan2(ty, tx));
+                        ctx.rotate(angle);
                         ctx.beginPath();
+                        ctx.strokeStyle = '#94a3b8';
                         ctx.moveTo(-2, -4); ctx.lineTo(2, 0); ctx.lineTo(-2, 4);
                         ctx.stroke();
                         ctx.restore();
@@ -366,35 +355,33 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[]) =>
                 if (c.building.holding) {
                     ctx.save();
                     let t = typeof c.building.progress === 'number' ? c.building.progress : 0;
-                    // Clamp t for visuals
                     if (t > 1) t = 1;
 
                     let ix = 0, iy = 0, angle = 0;
 
                     if (bend === 0) {
-                        // Straight: -12 to 12 along X
                         ix = (t - 0.5) * 24;
                         iy = 0;
-                        angle = 0;
                     } 
                     else if (bend === -1) {
-                        // Left Turn: Quad Curve P0(0,-12) P1(0,0) P2(12,0)
                         const inv = 1 - t;
                         ix = t*t*12;
                         iy = (inv*inv)*(-12);
-                        // Rotation
-                        const tx = 24*t;
-                        const ty = 24*inv;
-                        angle = Math.atan2(ty, tx);
+                        const nextT = t + 0.01;
+                        const nextInv = 1 - nextT;
+                        const nextX = nextT*nextT*12;
+                        const nextY = (nextInv*nextInv)*(-12);
+                        angle = Math.atan2(nextY - iy, nextX - ix);
                     }
                     else if (bend === 1) {
-                        // Right Turn: P0(0,12) P1(0,0) P2(12,0)
                         const inv = 1 - t;
                         ix = t*t*12;
                         iy = (inv*inv)*(12);
-                        const tx = 24*t;
-                        const ty = -24*inv;
-                        angle = Math.atan2(ty, tx);
+                        const nextT = t + 0.01;
+                        const nextInv = 1 - nextT;
+                        const nextX = nextT*nextT*12;
+                        const nextY = (nextInv*nextInv)*(12);
+                        angle = Math.atan2(nextY - iy, nextX - ix);
                     }
 
                     ctx.translate(ix, iy);

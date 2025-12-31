@@ -1,7 +1,9 @@
 
-import React, { useRef, useEffect } from 'react';
-import Editor from '@monaco-editor/react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
+import Editor, { loader } from '@monaco-editor/react';
 import { resolveDocsCategory } from '../../constants/documentation.content';
+
+const THEME_NAME = 'void-dark';
 
 interface MonacoWrapperProps {
     activeTab: string;
@@ -9,6 +11,7 @@ interface MonacoWrapperProps {
     defaultValue: string;
     executionLine?: number;
     editorPath: string;
+    typeDefinitions: { content: string; filePath: string }[];
     onChange: (val: string | undefined) => void;
     onMount: (editor: any, monaco: any) => void;
     onSelectionChange: (text: string) => void;
@@ -22,6 +25,7 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
     defaultValue,
     executionLine,
     editorPath,
+    typeDefinitions,
     onChange,
     onMount,
     onSelectionChange,
@@ -32,22 +36,81 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
     const monacoRef = useRef<any>(null);
     const decorationsRef = useRef<any[]>([]);
     const lintDisposerRef = useRef<null | (() => void)>(null);
+    const isTransitioningRef = useRef(false);
 
-    // Helper to ensure theme is applied
-    const ensureTheme = () => {
-        if (monacoRef.current && editorRef.current) {
-            monacoRef.current.editor.setTheme('void-dark');
-            editorRef.current.updateOptions({ theme: 'void-dark' }); // Force update options
-        }
-    };
+    // State to block rendering until Monaco is physically ready and configured
+    const [isEnvironmentReady, setIsEnvironmentReady] = useState(false);
 
-    // Force theme re-application when value changes or component updates
+    // --- INITIALIZATION ---
+    // We only run this ONCE. We do not render the Editor until this completes.
     useEffect(() => {
-        ensureTheme();
-    });
+        loader.init().then(monaco => {
+            // 1. Define Theme GLOBALLY before editor exists
+            monaco.editor.defineTheme(THEME_NAME, {
+                base: 'vs-dark',
+                inherit: true,
+                rules: [
+                    { token: 'comment', foreground: '64748b', fontStyle: 'italic' },
+                    { token: 'keyword', foreground: 'c084fc', fontStyle: 'bold' }, // Purple-400
+                    { token: 'string', foreground: '38bdf8' }, // Sky-400
+                    { token: 'number', foreground: 'facc15' }, // Yellow-400
+                    { token: 'identifier', foreground: 'e2e8f0' }, // Slate-200
+                    { token: 'type', foreground: '2dd4bf' }, // Teal-400
+                    { token: 'delimiter', foreground: '94a3b8' }, // Slate-400
+                ],
+                colors: {
+                    'editor.background': '#0f172a', // Slate-950
+                    'editor.foreground': '#e2e8f0', // Slate-200
+                    'editor.lineHighlightBackground': '#1e293b', // Slate-800
+                    'editorCursor.foreground': '#38bdf8',
+                    'editor.selectionBackground': '#1e293b',
+                    'editor.inactiveSelectionBackground': '#1e293b',
+                    'editorLineNumber.foreground': '#475569',
+                    'editorLineNumber.activeForeground': '#94a3b8'
+                }
+            });
 
-    // Linting Setup
-    const setupLinting = () => {
+            // 2. Configure Compiler Options GLOBALLY
+            monaco.languages.typescript.javascriptDefaults.setCompilerOptions({
+                target: monaco.languages.typescript.ScriptTarget.ESNext,
+                allowNonTsExtensions: true,
+                checkJs: true,
+                allowSyntheticDefaultImports: true,
+                lib: ['esnext'], 
+                module: monaco.languages.typescript.ModuleKind.ESNext
+            });
+
+            monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({
+                noSemanticValidation: false,
+                noSyntaxValidation: false,
+                diagnosticCodesToIgnore: [1108, 1375, 1378]
+            });
+
+            monacoRef.current = monaco;
+            setIsEnvironmentReady(true);
+        });
+    }, []);
+
+    // --- TYPE DEFINITIONS SYNC ---
+    useEffect(() => {
+        if (!monacoRef.current || !isEnvironmentReady) return;
+        
+        // Always re-apply libs when props change or activeTab changes
+        monacoRef.current.languages.typescript.javascriptDefaults.setExtraLibs(typeDefinitions);
+        
+        // Force model language refresh to trigger worker re-check
+        const editor = editorRef.current;
+        if (editor) {
+            const model = editor.getModel();
+            if (model) {
+                // This is a hack to force the worker to re-evaluate the new libs against the model
+                monacoRef.current.editor.setModelLanguage(model, 'javascript');
+            }
+        }
+    }, [typeDefinitions, activeTab, isEnvironmentReady]);
+
+    // --- LINTING SETUP ---
+    const setupLinting = useCallback(() => {
         if (!monacoRef.current || !editorRef.current) return null;
 
         const monaco = monacoRef.current;
@@ -56,6 +119,7 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
         if (!model) return null;
 
         const validateCustomRules = () => {
+            if (model.isDisposed()) return;
             const code = model.getValue();
             const customMarkers: any[] = [];
 
@@ -105,6 +169,8 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
         };
 
         const updateErrorState = () => {
+            if (isTransitioningRef.current || !model || model.isDisposed()) return;
+
             const allMarkers = monaco.editor.getModelMarkers({ resource: model.uri });
             const realErrors = allMarkers.filter((m: any) => {
                 if (m.severity !== 8) return false;
@@ -117,7 +183,7 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
         };
 
         validateCustomRules();
-        updateErrorState();
+        setTimeout(updateErrorState, 100);
 
         const changeDisposable = model.onDidChangeContent(() => { validateCustomRules(); });
         const markerDisposable = monaco.editor.onDidChangeMarkers(() => { updateErrorState(); });
@@ -126,23 +192,28 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
             changeDisposable.dispose();
             markerDisposable.dispose();
         };
-    };
+    }, [onValidate]);
 
-    // Re-bind linting & Theme when tab changes
+    // --- TAB SWITCH HANDLER ---
     useEffect(() => {
-        if (!editorRef.current || !monacoRef.current) return;
-        
-        ensureTheme();
+        isTransitioningRef.current = true;
+        onValidate(false); 
 
         lintDisposerRef.current?.();
-        lintDisposerRef.current = setupLinting();
+
+        const setupTimeout = setTimeout(() => {
+            isTransitioningRef.current = false;
+            lintDisposerRef.current = setupLinting();
+        }, 150);
+
         return () => {
+            clearTimeout(setupTimeout);
             lintDisposerRef.current?.();
             lintDisposerRef.current = null;
         };
-    }, [activeTab]);
+    }, [activeTab, setupLinting, onValidate]);
 
-    // Handle Execution Line Highlights
+    // --- EXECUTION LINE HIGHLIGHT ---
     useEffect(() => {
         if (!editorRef.current || !monacoRef.current) return;
         const editor = editorRef.current;
@@ -168,46 +239,21 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
 
     const handleEditorDidMount = (editor: any, monaco: any) => {
         editorRef.current = editor;
-        monacoRef.current = monaco;
-
-        // Define Theme
-        monaco.editor.defineTheme('void-dark', {
-            base: 'vs-dark',
-            inherit: true,
-            rules: [],
-            colors: {
-                'editor.background': '#0f172a',
-                'editor.lineHighlightBackground': '#1e293b'
-            }
-        });
         
-        // Set Theme immediately and Force Options
-        monaco.editor.setTheme('void-dark');
-        editor.updateOptions({ theme: 'void-dark' });
+        // Re-assert theme just in case
+        monaco.editor.setTheme(THEME_NAME);
+        
+        // Re-apply libs explicitly on mount
+        if (typeDefinitions.length > 0) {
+            monaco.languages.typescript.javascriptDefaults.setExtraLibs(typeDefinitions);
+        }
 
-        // JS Checking Config
-        monaco.languages.typescript.javascriptDefaults.setCompilerOptions({
-            target: monaco.languages.typescript.ScriptTarget.ESNext,
-            allowNonTsExtensions: true,
-            checkJs: true,
-            allowSyntheticDefaultImports: true,
-            lib: ['esnext'], 
-            module: monaco.languages.typescript.ModuleKind.ESNext
-        });
-
-        monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({
-            noSemanticValidation: false,
-            noSyntaxValidation: false,
-            diagnosticCodesToIgnore: [1108, 1375, 1378]
-        });
-
-        // Selection Tracking
+        // Event Listeners
         editor.onDidChangeCursorSelection((e: any) => {
             const selection = editor.getModel()?.getValueInRange(e.selection);
             onSelectionChange(selection || '');
         });
 
-        // Ctrl+Click Docs
         editor.onMouseDown((e: any) => {
             if (e.event.ctrlKey || e.event.metaKey) {
                 const position = e.target.position;
@@ -224,33 +270,30 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
             }
         });
 
-        // Initial Linting
-        lintDisposerRef.current?.();
-        lintDisposerRef.current = setupLinting();
-
-        // Pass refs up
         onMount(editor, monaco);
-
-        // DELAY READY SIGNAL
-        // Wait a few frames to ensure theme applies and syntax highlighters catch up
-        setTimeout(() => {
-            ensureTheme(); // Force theme again
-            editor.layout();
-            if (onReady) onReady();
-        }, 150);
+        if (onReady) onReady();
     };
+
+    // GATE RENDERING: Do not render Editor until environment is configured
+    if (!isEnvironmentReady) {
+        return (
+            <div className="h-full w-full bg-slate-900 flex items-center justify-center text-slate-500 font-mono text-xs">
+                INITIALIZING ENVIRONMENT...
+            </div>
+        );
+    }
 
     return (
         <Editor 
             height="100%" 
             defaultLanguage="javascript" 
-            theme="void-dark" 
+            theme={THEME_NAME}
             path={editorPath} 
             defaultValue={defaultValue} 
             value={value} 
             onChange={onChange} 
             onMount={handleEditorDidMount} 
-            loading={<div className="h-full w-full bg-slate-900" />}
+            loading={<div className="h-full w-full bg-slate-900 flex items-center justify-center text-slate-500 font-mono text-xs">LOADING EDITOR...</div>}
             options={{ 
                 minimap: { enabled: false }, 
                 fontSize: 13, 
