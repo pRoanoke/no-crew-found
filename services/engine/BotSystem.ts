@@ -45,38 +45,52 @@ export class BotSystem {
         return null;
     }
 
-    private static reverseDir(dir: string): string {
-        switch(dir) {
-            case 'up': return 'down';
-            case 'down': return 'up';
-            case 'left': return 'right';
-            case 'right': return 'left';
-            default: return dir;
-        }
-    }
-
     private static initiateRollback(bot: Bot, cb: IEngineCallbacks) {
-        bot.rollbackActive = true;
-        cb.log(bot.name, "CRASH DETECTED. INITIATING ROLLBACK...", "system");
-        
-        const history = [...bot.moveHistory];
-        bot.moveHistory = []; // Prevent infinite loops or double recording
-
-        // Add actions to queue in reverse order
-        for (let i = history.length - 1; i >= 0; i--) {
-            const rev = BotSystem.reverseDir(history[i]);
-            bot.actionQueue.push({ type: 'MOVE', payload: rev });
+        if (!bot.startPos) {
+            cb.log(bot.name, "CRASH DETECTED. Cannot rollback (No start position).", "error");
+            return;
         }
+
+        bot.rollbackActive = true;
+        cb.log(bot.name, "CRASH DETECTED. RETURNING TO START.", "system");
+        
+        // Reset Execution State
+        bot.actionQueue = [];
+        bot.currentAction = null;
+        bot.moveHistory = [];
+        bot.currentVelocity = {x: 0, y: 0};
+        bot.targetPos = null;
+        
+        // We do NOT teleport. 
+        // Logic in update() handles the movement towards startPos when rollbackActive is true.
     }
 
     static update(state: GameState, callbacks: IEngineCallbacks) {
         const now = Date.now();
 
         state.bots.forEach(bot => {
-            // Check rollback completion
-            if (bot.rollbackActive && !bot.currentAction && bot.actionQueue.length === 0) {
-                bot.rollbackActive = false;
-                callbacks.log(bot.name, "Rollback Complete. Systems Standby.", "system");
+            // ROLLBACK MOVEMENT LOGIC
+            if (bot.rollbackActive && bot.startPos) {
+                const speed = bot.speed * 1.5; // Move back slightly faster
+                const dx = bot.startPos.x - bot.pos.x;
+                const dy = bot.startPos.y - bot.pos.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+
+                if (dist < speed) {
+                    // Arrived
+                    bot.pos.x = bot.startPos.x;
+                    bot.pos.y = bot.startPos.y;
+                    bot.rollbackActive = false;
+                    bot.currentVelocity = {x:0, y:0};
+                    callbacks.log(bot.name, "Systems Reset. Standby.", "system");
+                    callbacks.save();
+                } else {
+                    // Move
+                    bot.currentVelocity = { x: (dx/dist)*speed, y: (dy/dist)*speed };
+                    bot.pos.x += bot.currentVelocity.x;
+                    bot.pos.y += bot.currentVelocity.y;
+                }
+                return; // Skip other logic while rolling back
             }
 
             // 1. Handle Animation (Highest Priority)
@@ -96,11 +110,10 @@ export class BotSystem {
             }
 
             // 3. Execute Script (Only if NOT crashed and NOT paused)
-            if (bot.crashed && !bot.rollbackActive) return;
+            if (bot.crashed) return;
 
-            if (bot.active && !bot.isRunning && !state.pauseRequested && !bot.rollbackActive) {
+            if (bot.active && !bot.isRunning && !state.pauseRequested) {
                 // Throttle execution slightly to prevent absolute CPU hogging on infinite loops
-                // Reduced from 100ms to 20ms for smoother looping response
                 if (now - bot.lastExecutionTime < 20) return;
 
                 if (bot.loop || bot.triggerOnce) {
@@ -108,7 +121,10 @@ export class BotSystem {
                     bot.isRunning = true;
                     bot.currentLine = undefined;
                     bot.lastExecutionTime = now;
-                    bot.moveHistory = []; // Reset history at start of execution
+                    bot.moveHistory = []; 
+                    
+                    // SAVE START POSITION FOR ROLLBACK
+                    bot.startPos = { ...bot.pos };
 
                     const botAPI = APIFactory.createBotAPI(bot, state, callbacks);
                     const roomsAPI = APIFactory.createRoomsAPI(state);
@@ -141,7 +157,7 @@ export class BotSystem {
                             if (bot.logs.length > 50) bot.logs.shift();
 
                             // ROLLBACK TRIGGER
-                            if (bot.rollback && bot.moveHistory.length > 0) {
+                            if (bot.rollback) {
                                 BotSystem.initiateRollback(bot, callbacks);
                             }
                         },
@@ -159,7 +175,6 @@ export class BotSystem {
                         bot.lastExecutionTime = Date.now();
 
                         // If not looping, turn off the bot so it doesn't stay in "Active/Standby" state.
-                        // This prevents it from unexpectedly starting if the user toggles "Loop" later.
                         if (!bot.loop) {
                             bot.active = false;
                         }
@@ -207,7 +222,6 @@ export class BotSystem {
              action.remainingTime = 1500;
         } else {
             // Physical Actions have delay (100ms)
-            // We use frame-based countdown instead of setTimeout to stay in sync with the game loop
             action.remainingTime = 80; // Slightly faster interaction (was 100)
         }
     }
@@ -251,7 +265,6 @@ export class BotSystem {
             const cap = BASE_BOT_CAPACITY + (bot.carryLevel || 0) * BOT_CAPACITY_INC;
             
             // BUILDING OUTPUT LOGIC
-            // If on a building, prioritize taking from output buffer first
             if (cellInfo && cellInfo.cell.building && cellInfo.cell.building.output.length > 0) {
                 if (bot.holding.length >= cap) {
                     action.reject?.("Inventory full");
@@ -271,7 +284,6 @@ export class BotSystem {
                 // SPECIAL CHEST HANDLING
                 const chestIndex = cellInfo.cell.items.findIndex(i => i.type === ResourceType.CHEST);
                 if (chestIndex !== -1) {
-                    // Consume the chest (remove from grid)
                     cellInfo.cell.items.splice(chestIndex, 1);
                     state.flags.manuscriptFound = true;
                     cb.triggerModal('MANUSCRIPT_DISCOVERY');
@@ -280,7 +292,7 @@ export class BotSystem {
                     action.resolve?.();
                     bot.currentAction = null;
                     bot.currentLine = undefined;
-                    return; // EXIT EARLY
+                    return; 
                 }
                 
                 // Standard TAKE logic
@@ -290,16 +302,16 @@ export class BotSystem {
                     if (action.type === 'TAKE_ONE') {
                         let targetIndex = -1;
                         
-                        // Determine index based on payload type
-                        if (typeof action.payload === 'number') {
-                            // By Index
-                            targetIndex = action.payload;
-                        } else if (action.payload && typeof action.payload === 'object' && action.payload.id) {
-                            // By Item Object (ID)
+                        // ID-BASED TARGETING (Priority)
+                        if (action.payload && typeof action.payload === 'object' && action.payload.id) {
+                            // Find precise item ID
                             targetIndex = cellInfo.cell.items.findIndex((i: any) => i.id === action.payload.id);
-                        } else if (action.payload === undefined) {
-                            // Default (No arg): Top of stack
-                            targetIndex = cellInfo.cell.items.length - 1;
+                        } 
+                        // FALLBACKS
+                        else if (typeof action.payload === 'number') {
+                            targetIndex = action.payload;
+                        } else {
+                            targetIndex = cellInfo.cell.items.length - 1; // Default top
                         }
 
                         if (targetIndex >= 0 && targetIndex < cellInfo.cell.items.length) {
@@ -307,9 +319,8 @@ export class BotSystem {
                             if (item) bot.holding.push(item);
                             action.resolve?.();
                         } else {
-                            // Failure case
-                            if (action.payload !== undefined) {
-                                action.reject?.("Specified item not found on tile");
+                            if (action.payload && typeof action.payload === 'object' && action.payload.id) {
+                                action.reject?.("Item not found (ID missing on tile)");
                             } else {
                                 action.reject?.("Nothing to take");
                             }
@@ -369,10 +380,6 @@ export class BotSystem {
             }
         }
         else if (action.type === 'MOVE') {
-            // Track successful move for rollback
-            if (!bot.rollbackActive) {
-                bot.moveHistory.push(action.payload);
-            }
             action.resolve?.();
         }
         else if (action.type === 'WAIT') {

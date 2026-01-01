@@ -76,8 +76,19 @@ export class APIFactory {
     }
 
     static createBotAPI(bot: Bot, state: GameState, cb: IEngineCallbacks) {
+        // Capture current runId to invalidate stale promises if bot is halted/reset
+        const currentRunId = bot.runId;
+
         const queueAction = (type: string, payload?: any) => {
             return new Promise<void>((resolve, reject) => {
+                // SMART HALT CHECK
+                // If runId has changed since this API was created, it means the bot was halted or reset.
+                // We reject with a special 'EXIT_THREAD' string that CodeExecutor catches silently.
+                if (bot.runId !== currentRunId) {
+                    reject('EXIT_THREAD');
+                    return;
+                }
+
                 const raw = cb.getCallerLine();
                 const line = raw !== -1 ? cb.getRelativeLine(raw) : undefined;
                 bot.actionQueue.push({ type: type as any, payload, resolve, reject, lineNumber: line });

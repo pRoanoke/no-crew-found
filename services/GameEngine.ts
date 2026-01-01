@@ -1,11 +1,13 @@
 
-import { GameState, LogEntry, ModalType, Toast, ResourceType, Bot } from '../types';
+import { GameState, LogEntry, ModalType, Toast, ResourceType, Bot, GridCell } from '../types';
 import { 
     MANIPULATOR_UPGRADE_COSTS, BUFFER_UPGRADE_COSTS, BOT_UPGRADE_COSTS, 
     BASE_BUFFER_STACK, BUFFER_STACK_INC, BASE_BOT_CAPACITY, BOT_CAPACITY_INC,
     AUTOMATION_READY_CODE_RECRUIT, AUTOMATION_READY_CODE_EXP,
     DEFAULT_BOT_CODE_RECRUIT, DEFAULT_BOT_CODE_EXP,
-    DEFAULT_MANIPULATOR_CODE, BUILDING_COSTS
+    DEFAULT_MANIPULATOR_CODE, BUILDING_COSTS,
+    STORAGE_COLS, STORAGE_ROWS, QUARTERS_COLS, QUARTERS_ROWS,
+    LAB_COLS, LAB_ROWS, MINING_COLS, MINING_ROWS, HALLWAY_LENGTH_TILES, HALLWAY_WIDTH_TILES
 } from '../constants';
 
 import { GameStateManager } from './engine/GameStateManager';
@@ -258,12 +260,69 @@ export class GameEngine {
       }
   }
 
-  public constructBuilding(gridType: string, index: number, buildingType: 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR', direction?: 'up' | 'down' | 'left' | 'right') {
+  // AUTO ROTATE LOGIC for Conveyors
+  private autoRotateConveyorNeighbors(grid: GridCell[], index: number, w: number, h: number) {
+      const cell = grid[index];
+      // Only runs if the newly built thing is a conveyor
+      if (!cell.building || cell.building.type !== 'CONVEYOR') return;
+
+      const getIdx = (c: number, r: number) => {
+          if (c < 0 || c >= w || r < 0 || r >= h) return -1;
+          return r * w + c;
+      };
+
+      const cx = index % w;
+      const cy = Math.floor(index / w);
+
+      // Directions neighbors need to point to connect to us
+      const neighbors = [
+          { dir: 'down', idx: getIdx(cx, cy - 1) },  // Top neighbor (y-1) needs to point DOWN to hit us (y)
+          { dir: 'up', idx: getIdx(cx, cy + 1) },    // Bottom neighbor (y+1) needs to point UP to hit us (y)
+          { dir: 'right', idx: getIdx(cx - 1, cy) }, // Left neighbor (x-1) needs to point RIGHT to hit us (x)
+          { dir: 'left', idx: getIdx(cx + 1, cy) }   // Right neighbor (x+1) needs to point LEFT to hit us (x)
+      ];
+
+      neighbors.forEach(n => {
+          if (n.idx === -1) return;
+          const nbCell = grid[n.idx];
+          
+          if (nbCell.building && nbCell.building.type === 'CONVEYOR') {
+              const currDir = nbCell.building.direction || 'right';
+              if (currDir === n.dir) return;
+
+              const nx = n.idx % w;
+              const ny = Math.floor(n.idx / w);
+              
+              let targetIdx = -1;
+              if (currDir === 'up') targetIdx = getIdx(nx, ny - 1);
+              else if (currDir === 'down') targetIdx = getIdx(nx, ny + 1);
+              else if (currDir === 'left') targetIdx = getIdx(nx - 1, ny);
+              else if (currDir === 'right') targetIdx = getIdx(nx + 1, ny);
+
+              let hasTail = false;
+              if (targetIdx !== -1) {
+                  const targetCell = grid[targetIdx];
+                  if (targetCell && targetCell.building) {
+                      hasTail = true;
+                  }
+              }
+
+              if (!hasTail) {
+                  nbCell.building.direction = n.dir as any;
+              }
+          }
+      });
+  }
+
+  public constructBuilding(gridType: string, index: number, buildingType: 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR' | 'CHEST' | 'LAB', direction?: 'up' | 'down' | 'left' | 'right') {
       let grid = this.state.storageGrid;
-      if (gridType === 'quarters') grid = this.state.quartersGrid;
-      if (gridType === 'lab') grid = this.state.labGrid;
-      if (gridType === 'mining') grid = this.state.miningGrid;
-      if (gridType === 'hallway') grid = this.state.hallwayGrid;
+      let w = STORAGE_COLS;
+      let h = STORAGE_ROWS;
+
+      if (gridType === 'quarters') { grid = this.state.quartersGrid; w = QUARTERS_COLS; h = QUARTERS_ROWS; }
+      if (gridType === 'lab') { grid = this.state.labGrid; w = LAB_COLS; h = LAB_ROWS; }
+      if (gridType === 'mining') { grid = this.state.miningGrid; w = MINING_COLS; h = MINING_ROWS; }
+      if (gridType === 'hallway') { grid = this.state.hallwayGrid; w = HALLWAY_LENGTH_TILES; h = HALLWAY_WIDTH_TILES; }
 
       const cell = grid[index];
       if (!cell || cell.building) return;
@@ -302,6 +361,7 @@ export class GameEngine {
                   direction: direction || 'right',
                   holding: null
               };
+              this.autoRotateConveyorNeighbors(grid, index, w, h);
               this.log('Construction', 'Conveyor Belt Deployed', 'system');
               this.saveGame();
           }
@@ -317,6 +377,20 @@ export class GameEngine {
               consumeCost(BUILDING_COSTS.ASSEMBLER);
               cell.building = { type: 'ASSEMBLER', status: 'IDLE', inventory: [], output: [], progress: 0 };
               this.log('Construction', 'Assembler Built', 'system');
+              this.saveGame();
+          }
+      } else if (buildingType === 'CHEST') {
+          if (checkCost(BUILDING_COSTS.CHEST)) {
+              consumeCost(BUILDING_COSTS.CHEST);
+              cell.building = { type: 'CHEST', status: 'IDLE', inventory: [], output: [], progress: 0 };
+              this.log('Construction', 'Storage Chest Built', 'system');
+              this.saveGame();
+          }
+      } else if (buildingType === 'LAB') {
+          if (checkCost(BUILDING_COSTS.LAB)) {
+              consumeCost(BUILDING_COSTS.LAB);
+              cell.building = { type: 'LAB', status: 'IDLE', inventory: [], output: [], progress: 0 };
+              this.log('Construction', 'Research Lab Built', 'system');
               this.saveGame();
           }
       }
@@ -371,6 +445,38 @@ export class GameEngine {
           bot.crashed = false;
           bot.runId++;
           bot.isRunning = false;
+      }
+  }
+
+  public hardStopBot(id: string) {
+      const bot = this.state.bots.find(b => b.id === id);
+      if(bot) {
+          // SMART HALT LOGIC
+          bot.active = false; // Stop new triggers
+          bot.loop = false;   // Stop loop
+          bot.rollbackActive = false;
+          bot.runId++; // Invalidates ANY waiting promises in APIFactory
+          
+          // Clear the pending queue so no NEW actions start
+          // We reject them so they don't hang
+          if (bot.actionQueue.length > 0) {
+              bot.actionQueue.forEach(a => a.reject?.("Execution Halted"));
+              bot.actionQueue = [];
+          }
+
+          // CRITICAL: We do NOT clear `currentAction` or set `isRunning = false` immediately if busy.
+          // This allows the current visual action (e.g. MOVE) to finish reaching its target tile.
+          // Once it resolves, the script will try to run the NEXT line.
+          // The next API call will fail the `runId` check (in APIFactory), throwing 'EXIT_THREAD'.
+          // This ensures clean exit without getting stuck between tiles.
+          
+          // Only force reset if IDLE to update UI immediately
+          if (!bot.currentAction) {
+              bot.isRunning = false;
+          }
+
+          this.log(bot.name, 'Execution Halted (Finishing current action...)', 'system');
+          this.saveGame();
       }
   }
 

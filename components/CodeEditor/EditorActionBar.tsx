@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Bot, Manipulator } from '../../types';
 
 interface EditorActionBarProps {
@@ -15,6 +15,7 @@ interface EditorActionBarProps {
     onRun: () => void;
     onToggleLoop: () => void;
     onToggleRollback: () => void;
+    onHalt?: () => void; 
 }
 
 export const EditorActionBar: React.FC<EditorActionBarProps> = ({
@@ -29,22 +30,60 @@ export const EditorActionBar: React.FC<EditorActionBarProps> = ({
     selectedText,
     onRun,
     onToggleLoop,
-    onToggleRollback
+    onToggleRollback,
+    onHalt
 }) => {
-    // Logic to determine button state
-    let mainButtonText = "RUN";
-    let mainButtonColor = "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-500/20";
-    let isButtonDisabled = hasErrors;
-    
+    const [confirmHalt, setConfirmHalt] = useState(false);
+    const [isHovering, setIsHovering] = useState(false);
+
     const botIsLooping = activeBot?.loop || false;
     const botIsActive = activeBot?.active || false; 
     const botIsRollback = activeBot?.rollback || false;
     const botIsRunning = activeBot?.isRunning || false;
     const botHasActions = (activeBot?.actionQueue.length || 0) > 0 || !!activeBot?.currentAction;
-    const botIsBusy = botIsRunning || botHasActions;
     
-    // Prevent configuration changes while bot is operating
+    // Busy means the bot is doing something (Running code, animating, or rolling back)
+    const botIsBusy = botIsRunning || botHasActions || activeBot?.rollbackActive;
+    
+    // Reset confirm state when execution state changes
+    useEffect(() => {
+        if (!botIsActive && !botIsBusy) {
+            setConfirmHalt(false);
+            setIsHovering(false);
+        }
+    }, [botIsActive, botIsBusy]);
+
+    let mainButtonText = "RUN";
+    let mainButtonColor = "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-500/20";
+    let isButtonDisabled = hasErrors;
+    
     const isConfigDisabled = botIsActive || botIsBusy;
+
+    const handleMainClick = () => {
+        if (activeBot) {
+            // Priority 1: Rollback is happening -> Allow Halt
+            if (activeBot.rollbackActive) {
+                if (!confirmHalt) setConfirmHalt(true);
+                else { onHalt?.(); setConfirmHalt(false); }
+                return;
+            }
+
+            // Priority 2: Looping Active -> Stop Loop (Graceful)
+            if (botIsActive && botIsLooping) {
+                onRun(); // Toggles loop off, transitions to "FINISHING..."
+                return;
+            }
+
+            // Priority 3: Busy (Running Once OR Finishing a loop) -> Allow Halt
+            if (botIsActive && !botIsLooping && botIsBusy) {
+                if (!confirmHalt) setConfirmHalt(true);
+                else { onHalt?.(); setConfirmHalt(false); }
+                return;
+            }
+        }
+        // Standard Run
+        onRun();
+    };
 
     if (hasErrors) {
         mainButtonText = "FIX ERRORS";
@@ -63,16 +102,28 @@ export const EditorActionBar: React.FC<EditorActionBarProps> = ({
         mainButtonColor = "bg-purple-600 hover:bg-purple-500 text-white";
     } else if (activeBot) {
         if (activeBot.rollbackActive) {
-            mainButtonText = "ROLLING BACK...";
-            isButtonDisabled = true;
-            mainButtonColor = "bg-orange-800 text-orange-200 border border-orange-700 cursor-wait animate-pulse";
+            // ROLLBACK STATE
+            if (confirmHalt) mainButtonText = "CONFIRM HALT";
+            else if (isHovering) mainButtonText = "HALT ?";
+            else mainButtonText = "ROLLING BACK...";
+            
+            isButtonDisabled = false;
+            mainButtonColor = confirmHalt ? "bg-red-600 hover:bg-red-500 text-white animate-pulse" : (isHovering ? "bg-red-700 text-white" : "bg-orange-800 text-orange-200 border border-orange-700 cursor-wait");
+        
         } else if (botIsActive && botIsLooping) {
+            // LOOPING STATE (Graceful Stop Only)
             mainButtonText = "STOP LOOP";
             mainButtonColor = "bg-orange-600 hover:bg-orange-500 text-white";
+        
         } else if (botIsActive && !botIsLooping && botIsBusy) {
-            mainButtonText = activeBot.triggerOnce ? "RUNNING..." : "FINISHING...";
-            isButtonDisabled = true;
-            mainButtonColor = "bg-slate-700 text-slate-400 cursor-not-allowed";
+            // RUNNING / FINISHING STATE (Force Halt Available)
+            if (confirmHalt) mainButtonText = "CONFIRM HALT";
+            else if (isHovering) mainButtonText = "HALT ?";
+            else mainButtonText = activeBot.triggerOnce ? "RUNNING..." : "FINISHING...";
+            
+            isButtonDisabled = false;
+            mainButtonColor = confirmHalt ? "bg-red-600 hover:bg-red-500 text-white animate-pulse" : (isHovering ? "bg-red-700 text-white" : "bg-slate-700 text-slate-400 cursor-not-allowed");
+        
         } else {
             mainButtonText = botIsLooping ? "START LOOP" : "RUN ONCE";
         }
@@ -129,13 +180,15 @@ export const EditorActionBar: React.FC<EditorActionBarProps> = ({
                  )}
                  <button 
                     id="tutorial-deploy-btn" 
-                    onClick={onRun} 
+                    onClick={handleMainClick}
+                    onMouseEnter={() => setIsHovering(true)}
+                    onMouseLeave={() => setIsHovering(false)}
                     disabled={isButtonDisabled} 
                     className={`relative overflow-hidden group rounded-md font-bold tracking-widest shadow-lg transition-all duration-200 transform flex items-center gap-2 whitespace-nowrap ${btnPadding} ${isButtonDisabled ? 'opacity-70 cursor-not-allowed' : 'hover:scale-105 active:scale-95'} ${mainButtonColor}`}
                 >
                     <span>{mainButtonText}</span>
                     {!isButtonDisabled && <div className="absolute inset-0 -translate-x-full group-hover:animate-shimmer bg-gradient-to-r from-transparent via-white/20 to-transparent z-10"></div>}
-                 </button>
+                </button>
              </div>
         </div>
     );

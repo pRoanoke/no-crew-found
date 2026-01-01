@@ -139,7 +139,8 @@ export interface Bot extends GameEntity {
   // ROLLBACK SYSTEM
   rollback: boolean; // Settings: If true, reverses moves on crash
   rollbackActive: boolean; // State: Is currently performing rollback
-  moveHistory: string[]; // Stack of successful moves in current run
+  moveHistory: string[]; // Legacy - kept for compatibility but unused in new logic
+  startPos?: Vector2; // Snapback position for rollback
 
   // Async Execution Tracking
   runId: number; // Increments on code change/restart to invalidate old Promises

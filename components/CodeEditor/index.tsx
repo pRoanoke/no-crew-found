@@ -27,12 +27,13 @@ interface CodeEditorProps {
   onToggleBotLoop: (id: string, loop: boolean) => void;
   onTriggerBot: (id: string) => void;
   onRunSelectedBot: (id: string, code: string) => void;
+  onForceHaltBot?: (id: string) => void; // New prop
   onOpenAcademy: () => void;
   credits: number;
   bufferStackLevel: number;
   showTutorialBasics: boolean;
   firstBotFound: boolean;
-  manuscriptFound?: boolean; // New prop
+  manuscriptFound?: boolean;
   editorWidth: number;
   onToggleBotRollback: (id: string) => void;
   onReady?: () => void;
@@ -63,6 +64,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   onToggleBotLoop,
   onTriggerBot,
   onRunSelectedBot,
+  onForceHaltBot,
   onOpenAcademy,
   credits,
   bufferStackLevel,
@@ -242,6 +244,12 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       }
   };
 
+  const handleHalt = () => {
+      if (activeBot && onForceHaltBot) {
+          onForceHaltBot(activeBot.id);
+      }
+  };
+
   const handleToggleLoop = () => {
       if (activeBot) {
           onToggleBotLoop(activeTab, !activeBot.loop);
@@ -321,6 +329,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
             onRun={handleRun}
             onToggleLoop={handleToggleLoop}
             onToggleRollback={handleToggleRollback}
+            onHalt={handleHalt}
         />
     </div>
   );

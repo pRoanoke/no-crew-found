@@ -302,6 +302,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                                 onToggleBotLoop={(id, loop) => { engine.setBotLoop(id, loop); actions.setBots([...engine.state.bots]); }}
                                 onTriggerBot={(id) => { engine.triggerBotExecution(id); actions.setBots([...engine.state.bots]); }}
                                 onRunSelectedBot={(id, c) => engine.runBotWithOverrides(id, c)}
+                                onForceHaltBot={(id) => { engine.hardStopBot(id); actions.setBots([...engine.state.bots]); }}
                                 onOpenAcademy={() => window.dispatchEvent(new CustomEvent('open-docs', { detail: { category: state.flags.showTutorialBasics ? 'ACADEMY' : undefined } }))}
                                 showTutorialBasics={state.flags.showTutorialBasics}
                                 firstBotFound={state.flags.firstBotFound}

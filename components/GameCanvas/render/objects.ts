@@ -1,6 +1,7 @@
 
-import { GridCell, Resource, ResourceType } from '../../../types';
+import { GridCell, Resource, ResourceType, GameState } from '../../../types';
 import { RESOURCE_COLORS, CELL_SIZE } from '../../../constants';
+import { WorldHelper } from '../../../services/engine/WorldHelper';
 
 // Shared shape renderer for both floating resources and grid items
 export const drawItemShape = (ctx: CanvasRenderingContext2D, type: ResourceType) => {
@@ -55,12 +56,13 @@ export const drawResourceSprite = (ctx: CanvasRenderingContext2D, r: Resource) =
     ctx.restore();
 };
 
-const getNeighbor = (grid: GridCell[], x: number, y: number) => {
-    return grid.find(c => Math.abs(c.x - x) < 5 && Math.abs(c.y - y) < 5);
+const getGlobalNeighbor = (state: GameState, x: number, y: number) => {
+    const res = WorldHelper.getCellAt(state, x, y);
+    return res ? res.cell : undefined;
 };
 
 // Separated function to just draw the building geometry
-const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, grid: GridCell[]) => {
+const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, state: GameState) => {
     if (!c.building) return;
     
     ctx.save();
@@ -141,14 +143,13 @@ const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, grid: Gr
         else if (dir === 'left') { rot = Math.PI; backX = CELL_SIZE; backY = 0; leftX = 0; leftY = CELL_SIZE; rightX = 0; rightY = -CELL_SIZE; } 
         else if (dir === 'up') { rot = -Math.PI/2; backX = 0; backY = CELL_SIZE; leftX = -CELL_SIZE; leftY = 0; rightX = CELL_SIZE; rightY = 0; }
 
-        const backCell = getNeighbor(grid, c.x + backX, c.y + backY);
-        const leftCell = getNeighbor(grid, c.x + leftX, c.y + leftY);
-        const rightCell = getNeighbor(grid, c.x + rightX, c.y + rightY);
+        const backCell = getGlobalNeighbor(state, c.x + backX, c.y + backY);
+        const leftCell = getGlobalNeighbor(state, c.x + leftX, c.y + leftY);
+        const rightCell = getGlobalNeighbor(state, c.x + rightX, c.y + rightY);
 
         const isInput = (n: GridCell | undefined, requiredDir: string) => {
-            if (!n) return false;
-            if (n.building && n.building.type === 'CONVEYOR') return n.building.direction === requiredDir;
-            return !!n.building; 
+            if (!n || !n.building || n.building.type !== 'CONVEYOR') return false;
+            return n.building.direction === requiredDir;
         };
 
         const dirMap: any = {
@@ -171,49 +172,53 @@ const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, grid: Gr
 
         ctx.rotate(rot);
 
-        // Base Plate
-        ctx.fillStyle = '#0f172a'; // Darker Slate
-        ctx.fillRect(-12, -12, 24, 24);
-        
-        const animOffset = (Date.now() / 20) % 10;
+        // --- CONVEYOR VISUALS ---
+        const beltWidth = 18;
+        const railColor = '#334155'; // Slate 700
+        const trackColor = '#0f172a'; // Slate 900
+        const plateColor = '#1e293b'; // Slate 800
+        const arrowColor = '#38bdf8'; // Sky 400 (Neon)
 
-        if (bend === 0) {
-            // STRAIGHT
-            ctx.fillStyle = '#334155'; ctx.fillRect(-12, -10, 24, 20); 
-            ctx.fillStyle = '#64748b'; ctx.fillRect(-12, -12, 24, 3); ctx.fillRect(-12, 9, 24, 3);
-            
-            ctx.beginPath(); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
-            for(let i=-10; i<14; i+=10) {
-                const x = i + animOffset - 12; 
-                const renderX = (x > 12) ? x - 24 : x;
-                if (renderX > -12 && renderX < 12) {
-                    ctx.moveTo(renderX-2, -4); ctx.lineTo(renderX+2, 0); ctx.lineTo(renderX-2, 4);
-                }
-            }
-            ctx.stroke();
-        } 
-        else if (bend === -1) {
-            // LEFT TURN
-            ctx.fillStyle = '#334155'; ctx.beginPath();
-            ctx.moveTo(-12, -12); ctx.quadraticCurveTo(-10, 10, 12, 10); ctx.lineTo(12, -12); ctx.lineTo(-12, -12); ctx.fill();
-            ctx.fillStyle = '#64748b'; ctx.beginPath();
-            ctx.moveTo(-12, -12); ctx.quadraticCurveTo(-10, -10, 12, -10); ctx.lineTo(12, -12); ctx.lineTo(-12, -12); ctx.fill();
-            ctx.beginPath(); ctx.moveTo(12, 12); ctx.quadraticCurveTo(8, 8, -4, 12); ctx.lineTo(12, 12); ctx.fill();
-        }
-        else if (bend === 1) {
-            // RIGHT TURN
-            ctx.fillStyle = '#334155'; ctx.beginPath();
-            ctx.moveTo(-12, 12); ctx.quadraticCurveTo(-10, -10, 12, -10); ctx.lineTo(12, 12); ctx.lineTo(-12, 12); ctx.fill();
-            ctx.fillStyle = '#64748b'; ctx.beginPath();
-            ctx.moveTo(-12, 12); ctx.quadraticCurveTo(-10, 10, 12, 10); ctx.lineTo(12, 12); ctx.lineTo(-12, 12); ctx.fill();
-            ctx.beginPath(); ctx.moveTo(12, -12); ctx.quadraticCurveTo(8, -8, -4, -12); ctx.lineTo(12, -12); ctx.fill();
-        }
+        ctx.lineCap = 'butt';
+
+        // 1. Rails (Sides)
+        ctx.strokeStyle = railColor;
+        ctx.lineWidth = beltWidth + 4; // Slightly wider for rails
+        ctx.beginPath();
+        if (bend === 0) { ctx.moveTo(-12, 0); ctx.lineTo(12, 0); } 
+        else if (bend === -1) ctx.arc(12, -12, 12, Math.PI, Math.PI / 2, true);
+        else if (bend === 1) ctx.arc(12, 12, 12, Math.PI, 3 * Math.PI / 2, false);
+        ctx.stroke();
+
+        // 2. Track Background (Dark)
+        ctx.strokeStyle = trackColor;
+        ctx.lineWidth = beltWidth;
+        ctx.stroke(); // Re-stroke same path with inner width
+
+        // 3. Moving Plates (Texture)
+        ctx.strokeStyle = plateColor;
+        ctx.lineWidth = beltWidth - 4; 
+        ctx.setLineDash([2, 6]); // Thin plates, wide gaps
+        const animOffset = (Date.now() / 40) % 8; // Speed
+        ctx.lineDashOffset = -animOffset;
+        ctx.stroke();
+        ctx.setLineDash([]); // Reset
+
+        // 4. Directional Chevrons (Arrows)
+        ctx.strokeStyle = arrowColor;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 20]); // Arrow spacing
+        ctx.lineDashOffset = -animOffset * 2; // Move faster than plates for visibility
+        ctx.globalAlpha = 0.6; // Slight transparency
+        ctx.stroke();
+        ctx.globalAlpha = 1.0;
+        ctx.setLineDash([]);
     }
     
     ctx.restore();
 };
 
-const drawGridItems = (ctx: CanvasRenderingContext2D, c: GridCell, grid: GridCell[]) => {
+const drawGridItems = (ctx: CanvasRenderingContext2D, c: GridCell, state: GameState) => {
     // 1. Draw Items (ONLY if no building, or if Building is a CHEST which holds them visually, or transparent)
     const shouldDrawFloorItems = !c.building;
 
@@ -274,7 +279,6 @@ const drawGridItems = (ctx: CanvasRenderingContext2D, c: GridCell, grid: GridCel
     if (c.building && c.building.type === 'CONVEYOR' && c.building.holding) {
         const dir = c.building.direction || 'right';
         
-        // Recalculate bend logic locally to position item
         let rot = 0;
         let backX = 0, backY = 0;
         let leftX = 0, leftY = 0;
@@ -285,14 +289,13 @@ const drawGridItems = (ctx: CanvasRenderingContext2D, c: GridCell, grid: GridCel
         else if (dir === 'left') { rot = Math.PI; backX = CELL_SIZE; backY = 0; leftX = 0; leftY = CELL_SIZE; rightX = 0; rightY = -CELL_SIZE; } 
         else if (dir === 'up') { rot = -Math.PI/2; backX = 0; backY = CELL_SIZE; leftX = -CELL_SIZE; leftY = 0; rightX = CELL_SIZE; rightY = 0; }
 
-        const backCell = getNeighbor(grid, c.x + backX, c.y + backY);
-        const leftCell = getNeighbor(grid, c.x + leftX, c.y + leftY);
-        const rightCell = getNeighbor(grid, c.x + rightX, c.y + rightY);
+        const backCell = getGlobalNeighbor(state, c.x + backX, c.y + backY);
+        const leftCell = getGlobalNeighbor(state, c.x + leftX, c.y + leftY);
+        const rightCell = getGlobalNeighbor(state, c.x + rightX, c.y + rightY);
 
         const isInput = (n: GridCell | undefined, requiredDir: string) => {
-            if (!n) return false;
-            if (n.building && n.building.type === 'CONVEYOR') return n.building.direction === requiredDir;
-            return !!n.building; 
+            if (!n || !n.building || n.building.type !== 'CONVEYOR') return false;
+            return n.building.direction === requiredDir;
         };
 
         const dirMap: any = {
@@ -327,24 +330,22 @@ const drawGridItems = (ctx: CanvasRenderingContext2D, c: GridCell, grid: GridCel
             iy = 0;
         } 
         else if (bend === -1) {
-            const inv = 1 - t;
-            ix = t*t*12;
-            iy = (inv*inv)*(-12);
-            const nextT = t + 0.01;
-            const nextInv = 1 - nextT;
-            const nextX = nextT*nextT*12;
-            const nextY = (nextInv*nextInv)*(-12);
-            angle = Math.atan2(nextY - iy, nextX - ix);
+            // LEFT TURN: Circular path
+            // Center (12, -12), R=12. Angle PI -> PI/2
+            // Angle = PI - (t * PI/2)
+            const theta = Math.PI - (t * Math.PI / 2);
+            ix = 12 + 12 * Math.cos(theta);
+            iy = -12 + 12 * Math.sin(theta);
+            angle = theta + Math.PI / 2; // Tangent
         }
         else if (bend === 1) {
-            const inv = 1 - t;
-            ix = t*t*12;
-            iy = (inv*inv)*(12);
-            const nextT = t + 0.01;
-            const nextInv = 1 - nextT;
-            const nextX = nextT*nextT*12;
-            const nextY = (nextInv*nextInv)*(12);
-            angle = Math.atan2(nextY - iy, nextX - ix);
+            // RIGHT TURN: Circular path
+            // Center (12, 12), R=12. Angle PI -> 3PI/2
+            // Angle = PI + (t * PI/2)
+            const theta = Math.PI + (t * Math.PI / 2);
+            ix = 12 + 12 * Math.cos(theta);
+            iy = 12 + 12 * Math.sin(theta);
+            angle = theta + Math.PI / 2; // Tangent
         }
 
         ctx.translate(ix, iy);
@@ -354,17 +355,17 @@ const drawGridItems = (ctx: CanvasRenderingContext2D, c: GridCell, grid: GridCel
     }
 }
 
-export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[]) => {
+export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[], state: GameState) => {
     // Pass 1: Draw Buildings / Floor (Base Layer)
     grid.forEach(c => {
         if (!c.unlocked) return;
-        drawBuildingSprite(ctx, c, grid);
+        drawBuildingSprite(ctx, c, state);
     });
 
     // Pass 2: Draw Items (Top Layer)
     // Ensures items are always drawn on top of buildings, preventing clipping when moving between tiles
     grid.forEach(c => {
         if (!c.unlocked) return;
-        drawGridItems(ctx, c, grid);
+        drawGridItems(ctx, c, state);
     });
 };

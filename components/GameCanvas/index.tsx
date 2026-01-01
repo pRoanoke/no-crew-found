@@ -217,13 +217,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             drawBacking(ctx);
             drawGrids(ctx, s, pulse, hasFuel);
             
-            drawGridZone(ctx, s.bufferGrid);
-            drawGridZone(ctx, s.engineGrid);
-            drawGridZone(ctx, s.hallwayGrid);
-            drawGridZone(ctx, s.storageGrid);
-            drawGridZone(ctx, s.quartersGrid);
-            drawGridZone(ctx, s.labGrid);
-            drawGridZone(ctx, s.miningGrid);
+            drawGridZone(ctx, s.bufferGrid, s);
+            drawGridZone(ctx, s.engineGrid, s);
+            drawGridZone(ctx, s.hallwayGrid, s);
+            drawGridZone(ctx, s.storageGrid, s);
+            drawGridZone(ctx, s.quartersGrid, s);
+            drawGridZone(ctx, s.labGrid, s);
+            drawGridZone(ctx, s.miningGrid, s);
 
             // Hint Flash
             if (!s.flags.carboniteDelivered) {

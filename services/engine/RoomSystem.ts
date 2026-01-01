@@ -44,43 +44,70 @@ export class RoomSystem {
 
                     // 1. PUSH LOGIC (If holding item)
                     if (conv.holding) {
-                        // Move item along belt
-                        if (conv.progress < 1.0) {
-                            conv.progress += CONVEYOR_SPEED;
+                        const nextProgress = conv.progress + CONVEYOR_SPEED;
+                        let blocked = false;
+
+                        // Check ahead if approaching edge or center
+                        const target = WorldHelper.getNeighbor(state, cell, conv.direction);
+                        
+                        // Validation: Is target valid/accepting?
+                        let canPush = false;
+                        if (target && target.cell) {
+                            if (target.cell.building) {
+                                const nextB = target.cell.building;
+                                if (nextB.type === 'CONVEYOR') {
+                                    canPush = !nextB.holding; // Only if empty
+                                } else {
+                                    // Chest/Machine: Can always push if inventory space
+                                    const isChest = nextB.type === 'CHEST';
+                                    const limit = isChest ? 20 : 5;
+                                    canPush = nextB.inventory.length < limit;
+                                }
+                            } else {
+                                // Floor
+                                canPush = target.cell.items.length < 5;
+                            }
+                        }
+
+                        if (!canPush && nextProgress > 0.5) {
+                            // BLOCKED! Clamp to center (0.5)
+                            conv.progress = 0.5;
+                            blocked = true;
+                        } else {
+                            conv.progress = nextProgress;
                         }
 
                         // Reached end of belt?
-                        if (conv.progress >= 1.0) {
-                            conv.progress = 1.0; // Clamp visually at end
+                        if (!blocked && conv.progress >= 1.0) {
+                            conv.progress = 1.0; 
 
-                            const target = WorldHelper.getNeighbor(state, cell, conv.direction);
-                            if (target && target.cell) {
+                            if (canPush && target && target.cell) {
                                 let pushed = false;
                                 
                                 // Target is a Building
                                 if (target.cell.building) {
                                     const nextB = target.cell.building;
                                     
-                                    // If target is Conveyor, hand off if empty
+                                    // If target is Conveyor, hand off
                                     if (nextB.type === 'CONVEYOR') {
                                         if (!nextB.holding) {
                                             nextB.holding = conv.holding;
-                                            nextB.progress = 0; // Starts at beginning of next tile
+                                            nextB.progress = 0; 
                                             pushed = true;
                                         }
                                     } 
-                                    // If target is Processor (Smelter/Assembler), input to inventory
+                                    // If target is Processor/Chest
                                     else {
-                                        if (nextB.inventory.length < 5) { // Input buffer cap
+                                        const isChest = nextB.type === 'CHEST';
+                                        const limit = isChest ? 20 : 5;
+                                        if (nextB.inventory.length < limit) {
                                             nextB.inventory.push(conv.holding);
                                             pushed = true;
                                         }
                                     }
                                 }
-                                // Target is Floor (No Building)
+                                // Target is Floor
                                 else {
-                                    // Check Stack Limit (Default 5)
-                                    // Note: Engine tiles are valid targets too.
                                     if (target.cell.items.length < 5) { 
                                         target.cell.items.push(conv.holding);
                                         pushed = true;
@@ -96,9 +123,6 @@ export class RoomSystem {
                     } 
                     
                     // 2. PULL LOGIC (If empty)
-                    // We check BEHIND the conveyor to pull from Machines
-                    // NOTE: We do NOT pull from other conveyors (they push to us)
-                    // NOTE: We do NOT pull from floor items on neighbor tiles (only from machines)
                     if (!conv.holding) {
                         const backDir = RoomSystem.getOppositeDir(conv.direction);
                         const source = WorldHelper.getNeighbor(state, cell, backDir);
@@ -108,9 +132,16 @@ export class RoomSystem {
                             if (source.cell.building) {
                                 // If Smelter/Assembler, take from OUTPUT
                                 if (source.cell.building.type !== 'CONVEYOR') {
-                                    if (source.cell.building.output.length > 0) {
-                                        conv.holding = source.cell.building.output.shift() || null;
-                                        conv.progress = 0;
+                                    if (source.cell.building.type === 'CHEST') {
+                                        if (source.cell.building.inventory.length > 0) {
+                                            conv.holding = source.cell.building.inventory.shift() || null;
+                                            conv.progress = 0;
+                                        }
+                                    } else {
+                                        if (source.cell.building.output.length > 0) {
+                                            conv.holding = source.cell.building.output.shift() || null;
+                                            conv.progress = 0;
+                                        }
                                     }
                                 }
                             }
@@ -138,17 +169,24 @@ export class RoomSystem {
             grid.forEach(cell => {
                 if (cell.building && cell.building.type !== 'CONVEYOR') {
                     const b = cell.building;
+                    const isChest = b.type === 'CHEST';
+                    const cap = isChest ? 20 : 5; // Chest limit 20
                     
                     // 1. INPUT LOGIC (Floor -> Input Buffer)
                     // Automatically slurp valid items from floor to building inventory
-                    if (cell.items.length > 0 && b.inventory.length < 5) { // Cap input buffer at 5
-                        const neededType = b.type === 'SMELTERY' ? ResourceType.IRON : ResourceType.IRON_INGOT;
-                        
-                        // Find index of needed item
-                        const idx = cell.items.findIndex((i: any) => i.type === neededType);
-                        if (idx !== -1) {
-                            const [item] = cell.items.splice(idx, 1);
-                            b.inventory.push(item);
+                    if (cell.items.length > 0 && b.inventory.length < cap) {
+                        if (isChest) {
+                             // Chests accept all items
+                             const item = cell.items.shift();
+                             if(item) b.inventory.push(item);
+                        } else {
+                            // Machines require specific input
+                            const neededType = b.type === 'SMELTERY' ? ResourceType.IRON : ResourceType.IRON_INGOT;
+                            const idx = cell.items.findIndex((i: any) => i.type === neededType);
+                            if (idx !== -1) {
+                                const [item] = cell.items.splice(idx, 1);
+                                b.inventory.push(item);
+                            }
                         }
                     }
 
