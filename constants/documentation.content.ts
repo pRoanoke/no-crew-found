@@ -203,6 +203,26 @@ const gridY = Math.floor(bot.y / TILE_SIZE);`
     { title: "wait", signature: "wait(ms: number): Promise<void>", desc: "Pauses bot execution for a specified duration in milliseconds.", isAsync: true, example: `await bot.wait(1000); // Wait 1 second` },
     { title: "waitFor", signature: "waitFor(condition: () => boolean): Promise<void>", desc: "Pauses execution until the condition function returns true. Checks every 50ms.", isAsync: true, example: `await bot.waitFor(() => bot.carry < bot.capacity);` }
   ],
+  CONSTRUCTION: [
+    { title: "Automated Construction", type: "intro", content: "With the blueprints decrypted, you can now program bots to construct facility modules directly." },
+    { 
+        title: "build", 
+        signature: "build(type: BuildingType, options?): Promise<void>", 
+        desc: "Constructs a building on the current tile. The required resources MUST be present on the floor of the tile. The tile must be empty of other buildings.", 
+        isAsync: true, 
+        example: `// Build a conveyor facing right
+await bot.build('CONVEYOR', { direction: 'right' });
+
+// Build a storage chest
+await bot.build('CHEST');` 
+    },
+    {
+        title: "Building Types",
+        type: "code",
+        desc: "Available building types.",
+        code: `type BuildingType = 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR' | 'CHEST' | 'LAB';`
+    }
+  ],
   SENSORS: [
     { title: "peekTile", signature: "peekTile(): Item[]", desc: "Returns array of items on current tile.", isAsync: false, example: `const items = bot.peekTile();` },
     { title: "check", signature: "check(): { type: RoomType, items: string[] }", desc: "Returns current room type and item types.", isAsync: false, example: `const info = bot.check();` },
@@ -302,10 +322,11 @@ export const resolveDocsCategory = (keyword: string): string | null => {
     // Check main sections
     const sections: Record<string, string[]> = {
         'ACTIONS': ['move', 'take', 'drop', 'takeOne', 'dropOne', 'wait', 'waitFor'],
+        'CONSTRUCTION': ['build'],
         'SENSORS': ['peekTile', 'check', 'canMove', 'inspect', 'getGridPos', 'findItems'],
         'PROPERTIES': ['x', 'y', 'carry', 'capacity', 'id'],
         'MANIPULATOR': ['sensor', 'grab'],
-        'TYPES': ['Item', 'ItemType', 'TileInfo', 'InspectResult', 'Direction', 'RoomType', 'Resource'],
+        'TYPES': ['Item', 'ItemType', 'TileInfo', 'InspectResult', 'Direction', 'RoomType', 'Resource', 'BuildingType'],
         'GAME_API': ['rooms', 'console']
     };
 

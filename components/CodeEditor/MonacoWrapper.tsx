@@ -34,24 +34,9 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
                                                             }) => {
     const editorRef = useRef<any>(null);
     const monaco = useMonaco();
-    const decorationsRef = useRef<any[]>([]);
+    // No longer using ref for decorations because we will scan model decorations dynamically
+    // const decorationsRef = useRef<any[]>([]); 
     const lintDisposerRef = useRef<null | (() => void)>(null);
-
-    // --- FORCE SYNTAX COLORING HACK ---
-    const forceColorRendering = useCallback(() => {
-        if (!editorRef.current) return;
-
-        const model = editorRef.current.getModel();
-        if (!model) return;
-
-        const currentValue = model.getValue();
-        model.setValue(currentValue + ' ');
-        setTimeout(() => {
-            if (model && !model.isDisposed()) {
-                model.setValue(currentValue);
-            }
-        }, 0);
-    }, []);
 
     // --- BEFORE MOUNT: GLOBAL CONFIGURATION ---
     const handleBeforeMount = () => {
@@ -110,11 +95,9 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
         if (monaco && editorRef.current) {
             monaco.editor.setTheme(THEME_NAME);
             editorRef.current.layout();
-
-            // Force color rendering ONLY on tab switch (not on every keystroke)
-            forceColorRendering();
+            // Removed forceColorRendering() to fix lag
         }
-    }, [activeTab, monaco, forceColorRendering]);
+    }, [activeTab, monaco]);
 
     // --- LINTING SETUP ---
     const setupLinting = useCallback(() => {
@@ -211,17 +194,26 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
         };
     }, [activeTab, setupLinting]);
 
-    // --- EXECUTION LINE HIGHLIGHT ---
+    // --- EXECUTION LINE HIGHLIGHT (Robust Implementation) ---
     useEffect(() => {
         if (!editorRef.current || !monaco) return;
         const editor = editorRef.current;
+        const model = editor.getModel();
+        
+        if (!model) return;
 
-        const decorations = [];
+        // 1. Find existing execution decorations by class name on the current model
+        const currentDecorations = model.getAllDecorations();
+        const executionDecorations = currentDecorations
+            .filter((d: any) => d.options.className === 'line-execution-highlight')
+            .map((d: any) => d.id);
+
+        // 2. Prepare new decoration list
+        const newDecorations = [];
         if (executionLine !== undefined && executionLine >= 0) {
             const line = executionLine + 1;
-            const model = editor.getModel();
-            if (model && line <= model.getLineCount()) {
-                decorations.push({
+            if (line <= model.getLineCount()) {
+                newDecorations.push({
                     range: new monaco.Range(line, 1, line, 1),
                     options: {
                         isWholeLine: true,
@@ -231,8 +223,11 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
                 });
             }
         }
-        decorationsRef.current = editor.deltaDecorations(decorationsRef.current, decorations);
-    }, [executionLine, monaco]);
+
+        // 3. Apply changes (Remove old, add new)
+        editor.deltaDecorations(executionDecorations, newDecorations);
+
+    }, [executionLine, monaco, activeTab]); // Include activeTab to force re-check on switch
 
     const handleEditorDidMount = (editor: any, monaco: any) => {
         editorRef.current = editor;
@@ -264,22 +259,7 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
 
         onMount(editor, monaco);
 
-        // HACK: Force Monaco to render syntax colors by simulating a tiny edit
-        // This triggers the same re-render that happens when user types or alt-tabs
-        requestAnimationFrame(() => {
-            const model = editor.getModel();
-            if (model) {
-                const currentValue = model.getValue();
-                model.setValue(currentValue + ' ');
-                setTimeout(() => {
-                    model.setValue(currentValue);
-                    // Now signal ready after colors are rendered
-                    if (onReady) onReady();
-                }, 0);
-            } else {
-                if (onReady) onReady();
-            }
-        });
+        if (onReady) onReady();
     };
 
     if (!monaco) return null;

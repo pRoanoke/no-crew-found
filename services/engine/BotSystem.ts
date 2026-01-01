@@ -27,7 +27,7 @@ const ERROR_HINTS: Record<string, string> = {
     "Invalid move": "Check if the direction is valid ('up', 'down', 'left', 'right').",
     "Construction failed": "Check if the tile is empty (no buildings) and if sufficient resources are present on the floor.",
     "Missing Manuscript": "Advanced construction requires the 'Manuscript' item found in the Quarters.",
-    "Invalid Building Type": "Valid types are 'SMELTERY', 'ASSEMBLER', 'CONVEYOR'."
+    "Invalid Building Type": "Valid types are 'SMELTERY', 'ASSEMBLER', 'CONVEYOR', 'CHEST', 'LAB'."
 };
 
 export class BotSystem {
@@ -73,21 +73,19 @@ export class BotSystem {
         const now = Date.now();
 
         state.bots.forEach(bot => {
-            if (bot.crashed && !bot.rollbackActive) return;
-
             // Check rollback completion
             if (bot.rollbackActive && !bot.currentAction && bot.actionQueue.length === 0) {
                 bot.rollbackActive = false;
                 callbacks.log(bot.name, "Rollback Complete. Systems Standby.", "system");
             }
 
-            // 1. Handle Animation
+            // 1. Handle Animation (Highest Priority)
             if (bot.currentAction) {
                 BotSystem.processActionFrame(state, bot, callbacks);
                 return;
             }
 
-            // 2. Consume Queue
+            // 2. Consume Queue (Priority over script execution to allow manual override even if crashed)
             if (bot.actionQueue.length > 0) {
                 const action = bot.actionQueue.shift();
                 if (action) {
@@ -97,7 +95,9 @@ export class BotSystem {
                 return;
             }
 
-            // 3. Execute Script
+            // 3. Execute Script (Only if NOT crashed and NOT paused)
+            if (bot.crashed && !bot.rollbackActive) return;
+
             if (bot.active && !bot.isRunning && !state.pauseRequested && !bot.rollbackActive) {
                 // Throttle execution slightly to prevent absolute CPU hogging on infinite loops
                 // Reduced from 100ms to 20ms for smoother looping response
@@ -388,7 +388,7 @@ export class BotSystem {
                  action.reject?.("Construction failed: Tile occupied or invalid");
             } else {
                 // Valid types?
-                if (!['SMELTERY', 'ASSEMBLER', 'CONVEYOR'].includes(buildingType)) {
+                if (!['SMELTERY', 'ASSEMBLER', 'CONVEYOR', 'CHEST', 'LAB'].includes(buildingType)) {
                      action.reject?.("Invalid Building Type");
                 } else {
                     const costs = BUILDING_COSTS[buildingType as keyof typeof BUILDING_COSTS];
@@ -431,6 +431,10 @@ export class BotSystem {
                              cellInfo.cell.building = { type: 'SMELTERY', status: 'IDLE', inventory: [], output: [], progress: 0 };
                         } else if (buildingType === 'ASSEMBLER') {
                              cellInfo.cell.building = { type: 'ASSEMBLER', status: 'IDLE', inventory: [], output: [], progress: 0 };
+                        } else if (buildingType === 'CHEST') {
+                             cellInfo.cell.building = { type: 'CHEST', status: 'IDLE', inventory: [], output: [], progress: 0 };
+                        } else if (buildingType === 'LAB') {
+                             cellInfo.cell.building = { type: 'LAB', status: 'IDLE', inventory: [], output: [], progress: 0 };
                         }
 
                         cb.log(bot.name, `Constructed ${buildingType}`, 'system');

@@ -1,5 +1,6 @@
 
 import { ResourceType } from './types';
+import { BUILDINGS } from './constants/buildings';
 
 export const CELL_SIZE = 24; 
 export const CANVAS_WIDTH = 1000;
@@ -131,10 +132,13 @@ export const BOT_UPGRADE_COSTS = {
   CARRY: [0, 200, 500, 1200, 3000]
 };
 
+// Mapped from BUILDINGS config
 export const BUILDING_COSTS = {
-    SMELTERY: { [ResourceType.IRON]: 5, [ResourceType.CARBONITE]: 2 },
-    ASSEMBLER: { [ResourceType.IRON_INGOT]: 5 },
-    CONVEYOR: { [ResourceType.IRON]: 1 }
+    SMELTERY: BUILDINGS.SMELTERY.cost,
+    ASSEMBLER: BUILDINGS.ASSEMBLER.cost,
+    CONVEYOR: BUILDINGS.CONVEYOR.cost,
+    CHEST: BUILDINGS.CHEST.cost,
+    LAB: BUILDINGS.LAB.cost
 };
 
 export const BASE_BOT_CAPACITY = 5;

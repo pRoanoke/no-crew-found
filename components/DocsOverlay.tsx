@@ -8,7 +8,8 @@ const TYPE_DEFINITIONS: Record<string, string> = {
   'Item': `interface Item {\n  type: ItemType;\n}`,
   'RoomType': `type RoomType = 'buffer' | 'engine' | 'hallway' | 'void' | 'wall' | 'storage';`,
   'Direction': `type Direction = 'up' | 'down' | 'left' | 'right';`,
-  'Resource': `interface Resource {\n  type: ResourceType;\n  value: number;\n  id: string;\n}`
+  'Resource': `interface Resource {\n  type: ResourceType;\n  value: number;\n  id: string;\n}`,
+  'BuildingType': `type BuildingType = 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR' | 'CHEST' | 'LAB';`
 };
 
 const TypeTooltip: React.FC<{ type: string; children: React.ReactNode }> = ({ type, children }) => {
@@ -26,7 +27,7 @@ const TypeTooltip: React.FC<{ type: string; children: React.ReactNode }> = ({ ty
 };
 
 const SignatureParser = ({ signature }: { signature: string }) => {
-    const parts = signature.split(/(\b(?:InspectResult|TileInfo|Item|RoomType|Direction|Resource)\b)/g);
+    const parts = signature.split(/(\b(?:InspectResult|TileInfo|Item|RoomType|Direction|Resource|BuildingType)\b)/g);
     return (
         <div className="text-xs text-slate-500 font-mono mb-2 bg-black/20 p-1 rounded inline-block px-2">
             {parts.map((part, i) => {
@@ -127,9 +128,10 @@ interface DocsOverlayProps {
   startCategory?: string;
   showTutorialBasics: boolean;
   firstBotFound: boolean;
+  manuscriptFound?: boolean;
 }
 
-const DocsOverlay: React.FC<DocsOverlayProps> = ({ onClose, activeTab, startCategory, showTutorialBasics, firstBotFound }) => {
+const DocsOverlay: React.FC<DocsOverlayProps> = ({ onClose, activeTab, startCategory, showTutorialBasics, firstBotFound, manuscriptFound }) => {
     const getDefaultCategory = () => {
         if (startCategory) return startCategory;
         if (showTutorialBasics) return 'ACADEMY';
@@ -215,6 +217,7 @@ const DocsOverlay: React.FC<DocsOverlayProps> = ({ onClose, activeTab, startCate
                                 <div className="text-xs font-bold text-slate-500 uppercase tracking-widest px-4 mb-2">Bot API</div>
                                 <div className="space-y-1">
                                     {navItem('ACTIONS', 'Actions', '🏃')}
+                                    {manuscriptFound && navItem('CONSTRUCTION', 'Construction', '🏗️')}
                                     {navItem('SENSORS', 'Sensors', '👀')}
                                     {navItem('PROPERTIES', 'Properties', '📊')}
                                     {navItem('TYPES', 'Types & Enums', '📝')}

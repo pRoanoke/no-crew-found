@@ -11,6 +11,33 @@ export enum ResourceType {
   GEAR = 'GEAR',
 }
 
+export enum BuildingType {
+    SMELTERY = 'SMELTERY',
+    ASSEMBLER = 'ASSEMBLER',
+    CONVEYOR = 'CONVEYOR',
+    CHEST = 'CHEST',
+    LAB = 'LAB'
+}
+
+export enum RoomType {
+    BUFFER = 'buffer',
+    ENGINE = 'engine',
+    HALLWAY = 'hallway',
+    STORAGE = 'storage',
+    QUARTERS = 'quarters',
+    LAB = 'lab',
+    MINING = 'mining',
+    VOID = 'void',
+    WALL = 'wall',
+    
+    // Aliases for user code
+    SECTOR_0 = 'hallway',
+    SECTOR_1 = 'storage',
+    SECTOR_2 = 'quarters',
+    SECTOR_3 = 'mining',
+    SECTOR_4 = 'lab'
+}
+
 export interface Vector2 {
   x: number;
   y: number;
@@ -35,7 +62,7 @@ export interface Item {
 }
 
 export interface Building {
-    type: 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR';
+    type: 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR' | 'CHEST' | 'LAB';
     status: 'IDLE' | 'PROCESSING' | 'DONE';
     inventory: Item[];
     output: Item[];

@@ -32,6 +32,7 @@ interface CodeEditorProps {
   bufferStackLevel: number;
   showTutorialBasics: boolean;
   firstBotFound: boolean;
+  manuscriptFound?: boolean; // New prop
   editorWidth: number;
   onToggleBotRollback: (id: string) => void;
   onReady?: () => void;
@@ -67,6 +68,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   bufferStackLevel,
   showTutorialBasics,
   firstBotFound,
+  manuscriptFound,
   editorWidth,
   onToggleBotRollback,
   onReady,
@@ -260,7 +262,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
 
   return (
     <div className="flex flex-col h-full bg-slate-900">
-        {showDocs && <DocsOverlay onClose={() => setShowDocs(false)} activeTab={activeTab} startCategory={docsCategory} showTutorialBasics={showTutorialBasics} firstBotFound={firstBotFound} />}
+        {showDocs && <DocsOverlay onClose={() => setShowDocs(false)} activeTab={activeTab} startCategory={docsCategory} showTutorialBasics={showTutorialBasics} firstBotFound={firstBotFound} manuscriptFound={manuscriptFound} />}
 
         <EditorTabs 
             bots={bots}

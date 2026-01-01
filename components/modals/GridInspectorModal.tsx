@@ -3,6 +3,7 @@ import React from 'react';
 import { GameEngine } from '../../services/GameEngine';
 import { ModalType, ResourceType } from '../../types';
 import { BUFFER_UPGRADE_COSTS } from '../../constants';
+import { BUILDINGS, BuildingConfig } from '../../constants/buildings';
 
 interface GridInspectorModalProps {
     engine: GameEngine;
@@ -16,33 +17,34 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
     let grid = engine.state.bufferGrid;
     let title = "Buffer Module";
     
+    // Determine Grid and Title
     if (modalType === 'ENGINE_MANAGE' || selectedGridType === 'engine') {
         grid = engine.state.engineGrid;
         title = "Engine Intake";
     } else if (modalType === 'STORAGE_MANAGE' || selectedGridType === 'storage') {
         grid = engine.state.storageGrid;
-        title = "Storage Bay";
+        title = "Sector 1 (Storage)";
     } else if (selectedGridType === 'hallway') {
         grid = engine.state.hallwayGrid;
-        title = "Hallway";
+        title = "Sector 0 (Transit)";
     } else if (selectedGridType === 'quarters') {
         grid = engine.state.quartersGrid;
-        title = "Crew Quarters";
-    } else if (selectedGridType === 'lab') {
-        grid = engine.state.labGrid;
-        title = "Research Lab";
+        title = "Sector 2 (Quarters)";
     } else if (selectedGridType === 'mining') {
         grid = engine.state.miningGrid;
-        title = "Mining Operations";
+        title = "Sector 3 (Mining)";
+    } else if (selectedGridType === 'lab') {
+        grid = engine.state.labGrid;
+        title = "Sector 4 (Lab)";
     }
 
     const cell = selectedStorageIndex !== null ? grid[selectedStorageIndex] : null;
     const hasItems = cell && cell.items.length > 0;
     const items = cell ? cell.items : [];
     
+    // Upgrade Button (Buffer Only)
     const isBuffer = modalType === 'BUFFER_MANAGE' || selectedGridType === 'buffer';
     let upgradeButton = null;
-    
     if (isBuffer && selectedStorageIndex !== null) {
         const nextLevel = engine.state.bufferStackLevel + 1;
         const cost = BUFFER_UPGRADE_COSTS.STACK[nextLevel];
@@ -69,37 +71,94 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
     const getStackSummary = (items: any[]) => {
         if (!items || items.length === 0) return null;
         const summary: Record<string, number> = {};
-        
-        items.forEach(item => {
-          summary[item.type] = (summary[item.type] || 0) + 1;
-        });
+        items.forEach(item => { summary[item.type] = (summary[item.type] || 0) + 1; });
         return { counts: Object.entries(summary).map(([type, count]) => `${count}x ${type}`) };
     };
 
     // Manuscript Logic
-    const isConstructibleZone = ['quarters', 'lab', 'mining', 'hallway'].includes(selectedGridType || '');
+    // Construction is allowed in Hallway and all 4 Sectors (Storage, Quarters, Lab, Mining)
+    const isConstructibleZone = ['storage', 'quarters', 'lab', 'mining', 'hallway'].includes(selectedGridType || '');
     const hasManuscript = engine.state.flags.manuscriptFound;
 
-    // Construction Logic
-    const ironCount = items.filter(i => i.type === ResourceType.IRON).length;
-    const carbCount = items.filter(i => i.type === ResourceType.CARBONITE).length;
-    const ingotCount = items.filter(i => i.type === ResourceType.IRON_INGOT).length;
-
-    const canBuildSmelter = ironCount >= 5 && carbCount >= 2;
-    const canBuildAssembler = ingotCount >= 5;
-    const canBuildConveyor = ironCount >= 1;
-
-    const handleConstruct = (type: 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR', dir?: any) => {
+    const handleConstruct = (type: string, dir?: any) => {
         if (selectedStorageIndex !== null && selectedGridType) {
-            engine.constructBuilding(selectedGridType, selectedStorageIndex, type, dir);
+            engine.constructBuilding(selectedGridType, selectedStorageIndex, type as any, dir);
             onClose(); 
         }
     };
 
+    // Helper to render building button
+    const renderBuildingButton = (config: BuildingConfig) => {
+        // Calculate affordability
+        const costs = config.cost;
+        let canAfford = true;
+        
+        // Count resources on floor
+        const counts: Record<string, number> = {};
+        items.forEach(i => counts[i.type] = (counts[i.type] || 0) + 1);
+
+        for (const [type, amt] of Object.entries(costs)) {
+            if ((counts[type] || 0) < amt) canAfford = false;
+        }
+
+        return (
+            <div key={config.id} className={`w-full p-3 rounded border text-left group transition-all relative overflow-hidden ${canAfford ? 'bg-slate-800 border-slate-600 hover:bg-slate-700 hover:border-slate-500' : 'bg-slate-900 border-slate-800 opacity-60 cursor-not-allowed'}`}>
+                <div className="flex justify-between items-start mb-1">
+                    <div className="flex items-center gap-2">
+                        <span className="text-lg">{config.icon}</span>
+                        <span className={`font-bold text-sm ${canAfford ? 'text-white' : 'text-slate-500'}`}>{config.name.toUpperCase()}</span>
+                    </div>
+                    {canAfford && config.id !== 'CONVEYOR' && (
+                        <button 
+                            onClick={() => handleConstruct(config.id)}
+                            className="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider"
+                        >
+                            Build
+                        </button>
+                    )}
+                </div>
+                
+                <div className="text-[10px] text-slate-400 mb-2 pl-7">{config.desc}</div>
+                
+                {/* Cost Bar */}
+                <div className="flex gap-1 pl-7">
+                    {Object.entries(costs).map(([resType, amt]) => {
+                        const have = counts[resType] || 0;
+                        const pct = Math.min(100, (have / amt) * 100);
+                        return (
+                            <div key={resType} className="flex-1">
+                                <div className="flex justify-between text-[8px] text-slate-500 mb-0.5 uppercase">
+                                    <span>{resType}</span>
+                                    <span>{have}/{amt}</span>
+                                </div>
+                                <div className="h-1 bg-slate-950 rounded-full overflow-hidden">
+                                    <div className={`h-full ${pct >= 100 ? 'bg-emerald-500' : 'bg-slate-600'}`} style={{width: `${pct}%`}}></div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+
+                {/* Special Logic for Conveyor Directions */}
+                {config.id === 'CONVEYOR' && canAfford && (
+                    <div className="grid grid-cols-4 gap-2 mt-2 pl-7">
+                        <button onClick={() => handleConstruct('CONVEYOR', 'left')} className="bg-slate-700 hover:bg-slate-600 rounded p-1 text-[10px] font-bold text-white">←</button>
+                        <button onClick={() => handleConstruct('CONVEYOR', 'down')} className="bg-slate-700 hover:bg-slate-600 rounded p-1 text-[10px] font-bold text-white">↓</button>
+                        <button onClick={() => handleConstruct('CONVEYOR', 'up')} className="bg-slate-700 hover:bg-slate-600 rounded p-1 text-[10px] font-bold text-white">↑</button>
+                        <button onClick={() => handleConstruct('CONVEYOR', 'right')} className="bg-slate-700 hover:bg-slate-600 rounded p-1 text-[10px] font-bold text-white">→</button>
+                    </div>
+                )}
+            </div>
+        );
+    };
+
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
-             <div className="bg-slate-900 border border-slate-600 rounded-lg p-6 w-[400px] shadow-2xl" onClick={e => e.stopPropagation()}>
-                 <h2 className="text-xl font-bold text-white mb-4 border-b border-slate-700 pb-2">{title} <span className="text-slate-500 text-sm ml-2">[{cell?.x}, {cell?.y}]</span></h2>
+             <div className="bg-slate-900 border border-slate-600 rounded-lg p-6 w-[400px] max-h-[90vh] overflow-y-auto custom-scrollbar shadow-2xl" onClick={e => e.stopPropagation()}>
+                 <h2 className="text-xl font-bold text-white mb-4 border-b border-slate-700 pb-2 flex justify-between items-center">
+                     {title} 
+                     <span className="text-slate-500 text-sm font-mono">[{cell?.x}, {cell?.y}]</span>
+                 </h2>
                  
                  {isEngine && (
                      <div className="bg-orange-900/20 border border-orange-700/50 p-3 rounded mb-4">
@@ -110,11 +169,6 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
                          <p className="text-[0.625rem] text-orange-200/80 leading-tight">
                              Engine burns ALL organic and inorganic matter for fuel.
                          </p>
-                         <ul className="text-[0.625rem] mt-2 space-y-1 text-slate-400">
-                             <li><span className="text-green-400 font-bold">CARBONITE:</span> Optimized Fuel source.</li>
-                             <li><span className="text-blue-400 font-bold">ICE:</span> Causes thermal shock. Drains fuel.</li>
-                             <li><span className="text-yellow-400 font-bold">GOLD/ORES:</span> Destroyed instantly. Wasteful.</li>
-                         </ul>
                      </div>
                  )}
 
@@ -142,64 +196,23 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
                  {/* Construction Section */}
                  {isConstructibleZone && !cell?.building && (
                      <div className={`mt-4 pt-4 border-t border-slate-700 ${!hasManuscript ? 'opacity-50' : ''}`}>
-                         <div className="flex justify-between items-center mb-2">
+                         <div className="flex justify-between items-center mb-4">
                             <span className="text-xs font-bold uppercase tracking-widest text-slate-400">Construction Protocols</span>
                             {!hasManuscript && <span className="text-[10px] text-red-500 font-mono">ENCRYPTED</span>}
                          </div>
                          
                          {hasManuscript ? (
                              <div className="space-y-3">
-                                 {/* Smelter */}
-                                 <button 
-                                    onClick={() => handleConstruct('SMELTERY')}
-                                    disabled={!canBuildSmelter}
-                                    className={`w-full p-3 rounded border text-left group transition-all relative overflow-hidden ${canBuildSmelter ? 'bg-orange-900/30 border-orange-600/50 hover:bg-orange-900/50 hover:border-orange-500' : 'bg-slate-800/50 border-slate-700 opacity-70 cursor-not-allowed'}`}
-                                 >
-                                     <div className="flex justify-between items-start mb-1">
-                                         <span className={`font-bold text-sm ${canBuildSmelter ? 'text-orange-400' : 'text-slate-500'}`}>SMELTERY</span>
-                                         {canBuildSmelter && <span className="text-[10px] bg-orange-600 text-white px-1.5 py-0.5 rounded font-bold">READY</span>}
-                                     </div>
-                                     <div className="text-[10px] text-slate-400 mb-1">Costs: 5 Iron, 2 Carbonite</div>
-                                     <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden flex">
-                                         <div className="bg-slate-400 h-full" style={{width: `${Math.min(100, (ironCount/5)*100)}%`}}></div>
-                                         <div className="bg-black h-full w-px"></div>
-                                         <div className="bg-slate-900 h-full" style={{width: `${Math.min(100, (carbCount/2)*100)}%`}}></div>
-                                     </div>
-                                 </button>
-
-                                 {/* Assembler */}
-                                 <button 
-                                    onClick={() => handleConstruct('ASSEMBLER')}
-                                    disabled={!canBuildAssembler}
-                                    className={`w-full p-3 rounded border text-left group transition-all relative overflow-hidden ${canBuildAssembler ? 'bg-blue-900/30 border-blue-600/50 hover:bg-blue-900/50 hover:border-blue-500' : 'bg-slate-800/50 border-slate-700 opacity-70 cursor-not-allowed'}`}
-                                 >
-                                     <div className="flex justify-between items-start mb-1">
-                                         <span className={`font-bold text-sm ${canBuildAssembler ? 'text-blue-400' : 'text-slate-500'}`}>ASSEMBLER</span>
-                                         {canBuildAssembler && <span className="text-[10px] bg-blue-600 text-white px-1.5 py-0.5 rounded font-bold">READY</span>}
-                                     </div>
-                                     <div className="text-[10px] text-slate-400 mb-1">Costs: 5 Iron Ingots</div>
-                                     <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden">
-                                         <div className="bg-slate-300 h-full" style={{width: `${Math.min(100, (ingotCount/5)*100)}%`}}></div>
-                                     </div>
-                                 </button>
-
-                                 {/* Conveyor */}
-                                 <div className={`p-3 rounded border ${canBuildConveyor ? 'bg-slate-800/50 border-slate-600' : 'bg-slate-800/50 border-slate-700 opacity-70'}`}>
-                                     <div className="flex justify-between items-start mb-2">
-                                         <span className="font-bold text-sm text-slate-400">CONVEYOR</span>
-                                         <span className="text-[10px] text-slate-500">1 Iron</span>
-                                     </div>
-                                     <div className="grid grid-cols-4 gap-2">
-                                         <button onClick={() => handleConstruct('CONVEYOR', 'left')} disabled={!canBuildConveyor} className="bg-slate-700 hover:bg-slate-600 rounded p-1 text-xs font-bold text-white">←</button>
-                                         <button onClick={() => handleConstruct('CONVEYOR', 'down')} disabled={!canBuildConveyor} className="bg-slate-700 hover:bg-slate-600 rounded p-1 text-xs font-bold text-white">↓</button>
-                                         <button onClick={() => handleConstruct('CONVEYOR', 'up')} disabled={!canBuildConveyor} className="bg-slate-700 hover:bg-slate-600 rounded p-1 text-xs font-bold text-white">↑</button>
-                                         <button onClick={() => handleConstruct('CONVEYOR', 'right')} disabled={!canBuildConveyor} className="bg-slate-700 hover:bg-slate-600 rounded p-1 text-xs font-bold text-white">→</button>
-                                     </div>
-                                 </div>
+                                 {renderBuildingButton(BUILDINGS.SMELTERY)}
+                                 {renderBuildingButton(BUILDINGS.ASSEMBLER)}
+                                 {renderBuildingButton(BUILDINGS.CONVEYOR)}
+                                 {renderBuildingButton(BUILDINGS.CHEST)}
+                                 {renderBuildingButton(BUILDINGS.LAB)}
                              </div>
                          ) : (
-                             <div className="bg-slate-800/50 p-2 rounded text-[10px] text-slate-600 text-center border border-slate-800 border-dashed">
-                                 Requires Manuscript
+                             <div className="bg-slate-800/50 p-4 rounded text-xs text-slate-600 text-center border border-slate-800 border-dashed">
+                                 Blueprints required to build in this sector.<br/>
+                                 <span className="text-[10px] block mt-1">Hint: Search Quarters</span>
                              </div>
                          )}
                      </div>

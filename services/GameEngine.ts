@@ -161,7 +161,8 @@ export class GameEngine {
 
   public manualBotMove(id: string, dir: string) {
       const bot = this.state.bots.find(b => b.id === id);
-      if (bot && !bot.crashed && !bot.currentAction && bot.actionQueue.length === 0) {
+      // Removed !bot.crashed check to allow emergency manual override
+      if (bot && !bot.currentAction && bot.actionQueue.length === 0) {
           this.log(bot.name, `Manual: move('${dir}')`, 'user');
           bot.logs.push(`> Manual: move('${dir}')`);
           if(bot.logs.length > 50) bot.logs.shift();
@@ -172,7 +173,8 @@ export class GameEngine {
 
   public manualBotAction(id: string, type: 'TAKE'|'DROP') {
       const bot = this.state.bots.find(b => b.id === id);
-      if (bot && !bot.crashed && !bot.currentAction && bot.actionQueue.length === 0) {
+      // Removed !bot.crashed check to allow emergency manual override
+      if (bot && !bot.currentAction && bot.actionQueue.length === 0) {
           this.log(bot.name, `Manual: ${type}`, 'user');
           bot.logs.push(`> Manual: ${type}`);
           if(bot.logs.length > 50) bot.logs.shift();
@@ -433,7 +435,7 @@ export class GameEngine {
           // IMPORTANT: If turning loop OFF, and bot is NOT currently processing code/actions,
           // instantly turn off 'active' state to unlock the UI. 
           // Otherwise, it stays 'active' (waiting) indefinitely until manually toggled.
-          if (!loop && !bot.isRunning && bot.actionQueue.length === 0 && !bot.currentAction) {
+          if (!loop && !bot.isRunning && bot.actionQueue.length ===0 && !bot.currentAction) {
               bot.active = false;
           }
           this.saveGame(); 

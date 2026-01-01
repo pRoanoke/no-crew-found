@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { BUILDINGS } from '../../constants/buildings';
 
 interface ManuscriptModalProps {
     onClose: () => void;
@@ -27,15 +28,15 @@ const ManuscriptModal: React.FC<ManuscriptModalProps> = ({ onClose }) => {
                                 The construction of specialized machinery is now authorized.
                             </p>
                             
-                            <div className="bg-black/40 p-4 rounded border border-slate-700/50 grid grid-cols-2 gap-4">
-                                <div>
-                                    <div className="text-orange-400 font-bold mb-1">🔥 SMELTERY</div>
-                                    <div className="text-xs text-slate-400">Refines raw ores into purified ingots.</div>
-                                </div>
-                                <div>
-                                    <div className="text-blue-400 font-bold mb-1">⚙️ ASSEMBLER</div>
-                                    <div className="text-xs text-slate-400">Fabricates complex components from ingots.</div>
-                                </div>
+                            <div className="bg-black/40 p-4 rounded border border-slate-700/50 grid grid-cols-2 gap-4 max-h-[200px] overflow-y-auto custom-scrollbar">
+                                {Object.values(BUILDINGS).map(b => (
+                                    <div key={b.id}>
+                                        <div className={`${b.color} font-bold mb-1 flex items-center gap-2`}>
+                                            <span>{b.icon}</span> {b.name.toUpperCase()}
+                                        </div>
+                                        <div className="text-xs text-slate-400">{b.desc}</div>
+                                    </div>
+                                ))}
                             </div>
 
                             <p className="text-emerald-200/80 text-xs mt-2 bg-emerald-900/20 p-2 rounded">

@@ -305,6 +305,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                                 onOpenAcademy={() => window.dispatchEvent(new CustomEvent('open-docs', { detail: { category: state.flags.showTutorialBasics ? 'ACADEMY' : undefined } }))}
                                 showTutorialBasics={state.flags.showTutorialBasics}
                                 firstBotFound={state.flags.firstBotFound}
+                                manuscriptFound={state.flags.manuscriptFound}
                                 editorWidth={editorWidth}
                                 onToggleBotRollback={(id) => { engine.setBotRollback(id, !engine.state.bots.find(b => b.id === id)?.rollback); actions.setBots([...engine.state.bots]); }}
                                 onReady={onEditorReady}

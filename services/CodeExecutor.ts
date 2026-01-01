@@ -1,5 +1,5 @@
 
-import { Bot, ResourceType } from '../types';
+import { Bot, ResourceType, BuildingType, RoomType } from '../types';
 
 /**
  * Executes user code safely within a Function constructor.
@@ -36,6 +36,8 @@ export class CodeExecutor {
         'rooms', // Inject rooms
         'console',
         'ItemType', // Inject constants
+        'BuildingType',
+        'RoomType',
         'window', 
         'document', 
         'alert', 
@@ -52,7 +54,7 @@ export class CodeExecutor {
         info: (...args: any[]) => logUser(args.map(CodeExecutor.serialize).join(' ')),
       };
 
-      await func(manipulatorCtx, roomsCtx, safeConsole, ResourceType, undefined, undefined, undefined, undefined, undefined, undefined);
+      await func(manipulatorCtx, roomsCtx, safeConsole, ResourceType, BuildingType, RoomType, undefined, undefined, undefined, undefined, undefined, undefined);
       return true;
 
     } catch (e: any) {
@@ -87,6 +89,8 @@ export class CodeExecutor {
         'rooms',
         'console', 
         'ItemType', // Inject Constants
+        'BuildingType',
+        'RoomType',
         'window', 
         'document', 
         'alert', 
@@ -103,7 +107,7 @@ export class CodeExecutor {
         info: (...args: any[]) => logUser(args.map(CodeExecutor.serialize).join(' ')),
       };
 
-      await func(botCtx, roomsCtx, safeConsole, ResourceType, undefined, undefined, undefined, undefined, undefined, undefined);
+      await func(botCtx, roomsCtx, safeConsole, ResourceType, BuildingType, RoomType, undefined, undefined, undefined, undefined, undefined, undefined);
 
     } catch (e: any) {
       if (e === 'EXIT_THREAD') {

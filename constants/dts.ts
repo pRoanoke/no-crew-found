@@ -1,8 +1,10 @@
 
 export const COMMON_DTS = `
   type Direction = 'up' | 'down' | 'left' | 'right';
-  type RoomType = 'buffer' | 'engine' | 'hallway' | 'void' | 'wall' | 'storage' | 'quarters' | 'lab' | 'mining';
-  type BuildingType = 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR';
+  
+  // Allow strings OR the enum usage
+  type RoomTypeId = 'buffer' | 'engine' | 'hallway' | 'void' | 'wall' | 'storage' | 'quarters' | 'lab' | 'mining';
+  type BuildingTypeId = 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR' | 'CHEST' | 'LAB';
 
   enum ItemType {
     IRON = 'IRON',
@@ -16,12 +18,37 @@ export const COMMON_DTS = `
     GEAR = 'GEAR'
   }
 
+  enum BuildingType {
+    SMELTERY = 'SMELTERY',
+    ASSEMBLER = 'ASSEMBLER',
+    CONVEYOR = 'CONVEYOR',
+    CHEST = 'CHEST',
+    LAB = 'LAB'
+  }
+
+  enum RoomType {
+    BUFFER = 'buffer',
+    ENGINE = 'engine',
+    HALLWAY = 'hallway',
+    STORAGE = 'storage',
+    QUARTERS = 'quarters',
+    LAB = 'lab',
+    MINING = 'mining',
+    VOID = 'void',
+    WALL = 'wall',
+    SECTOR_0 = 'hallway',
+    SECTOR_1 = 'storage',
+    SECTOR_2 = 'quarters',
+    SECTOR_3 = 'mining',
+    SECTOR_4 = 'lab'
+  }
+
   interface Item {
     type: string;
   }
 
   interface TileInfo {
-    type: RoomType;
+    type: RoomTypeId;
     items: Item[];
   }
 
@@ -33,7 +60,7 @@ export const COMMON_DTS = `
   }
 
   interface SearchResult {
-    room: RoomType;
+    room: RoomTypeId;
     col: number;
     row: number;
     x: number;
@@ -71,7 +98,7 @@ export const BOT_DTS = `
     readonly x: number;
     readonly y: number;
     readonly tile: { x: number; y: number };
-    readonly room: RoomType;
+    readonly room: RoomTypeId;
     readonly carry: number;
     readonly capacity: number;
     readonly id: string;
@@ -84,15 +111,15 @@ export const BOT_DTS = `
     dropOne(): Promise<void>;
     peekTile(): Item[];
     inspect(): InspectResult;
-    check(): { type: RoomType, items: string[] } | null;
+    check(): { type: RoomTypeId, items: string[] } | null;
     canMove(dir: Direction): boolean;
-    getGridPos(): { room: RoomType, col: number, row: number } | null;
+    getGridPos(): { room: RoomTypeId, col: number, row: number } | null;
     findItems(type: ItemType): SearchResult[];
     
     wait(ms: number): Promise<void>;
     waitFor(condition: () => boolean): Promise<void>;
 
-    build(buildingType: BuildingType, options?: { direction?: Direction }): Promise<void>;
+    build(buildingType: BuildingTypeId | BuildingType, options?: { direction?: Direction }): Promise<void>;
   }
   
   declare var bot: BotAPI;
@@ -128,7 +155,7 @@ export const GLOBAL_LIB_DTS = `
     readonly x: number;
     readonly y: number;
     readonly tile: { x: number; y: number };
-    readonly room: RoomType;
+    readonly room: RoomTypeId;
     readonly carry: number;
     readonly capacity: number;
     readonly id: string;
@@ -141,15 +168,15 @@ export const GLOBAL_LIB_DTS = `
     dropOne(): Promise<void>;
     peekTile(): Item[];
     inspect(): InspectResult;
-    check(): { type: RoomType, items: string[] } | null;
+    check(): { type: RoomTypeId, items: string[] } | null;
     canMove(dir: Direction): boolean;
-    getGridPos(): { room: RoomType, col: number, row: number } | null;
+    getGridPos(): { room: RoomTypeId, col: number, row: number } | null;
     findItems(type: ItemType): SearchResult[];
     
     wait(ms: number): Promise<void>;
     waitFor(condition: () => boolean): Promise<void>;
 
-    build(buildingType: BuildingType, options?: { direction?: Direction }): Promise<void>;
+    build(buildingType: BuildingTypeId | BuildingType, options?: { direction?: Direction }): Promise<void>;
   }
 
   // --- MANIPULATOR TYPES ---
