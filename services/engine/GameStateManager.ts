@@ -129,8 +129,10 @@ export class GameStateManager {
                 fuel: state.fuel, 
                 stackLevel: state.stackLevel, 
                 bufferStackLevel: state.bufferStackLevel, 
-                manipulatorCode: state.manipulatorCode, 
-                globalCode: state.globalCode, 
+                manipulatorCode: state.manipulatorCode,
+                manipulatorDraftCode: state.manipulatorDraftCode, 
+                globalCode: state.globalCode,
+                globalDraftCode: state.globalDraftCode, 
                 fuelEvent: state.fuelEvent, 
                 resourcesMined: state.resourcesMined, 
                 manualFuelDeposited: state.manualFuelDeposited, 
@@ -138,7 +140,7 @@ export class GameStateManager {
                 manipulatorLevels: { range: state.manipulator.rangeLevel, speed: state.manipulator.speedLevel }, 
                 grids: { buffer: state.bufferGrid.map(c => ({ items: c.items, unlocked: c.unlocked, building: c.building })), engine: state.engineGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), hallway: state.hallwayGrid.map(c => ({ items: c.items, unlocked: c.unlocked })), storage: state.storageGrid.map(c => ({ items: c.items, unlocked: c.unlocked, building: c.building })), quarters: state.quartersGrid.map(c => ({ items: c.items, unlocked: c.unlocked, building: c.building })), lab: state.labGrid.map(c => ({ items: c.items, unlocked: c.unlocked, building: c.building })), mining: state.miningGrid.map(c => ({ items: c.items, unlocked: c.unlocked, building: c.building })) }, 
                 resources: state.resources, 
-                bots: state.bots.map(b => ({ id: b.id, name: b.name, color: b.color, pos: b.pos, holding: b.holding, active: b.active, loop: b.loop, code: b.code, carryLevel: b.carryLevel, rollback: b.rollback })),
+                bots: state.bots.map(b => ({ id: b.id, name: b.name, color: b.color, pos: b.pos, holding: b.holding, active: b.active, loop: b.loop, code: b.code, draftCode: b.draftCode, carryLevel: b.carryLevel, rollback: b.rollback })),
             };
             localStorage.setItem(SAVE_KEY, btoa(JSON.stringify(data)));
         } catch (e) { console.error("Save failed", e); }
@@ -156,7 +158,9 @@ export class GameStateManager {
             if (data.stackLevel !== undefined) state.stackLevel = data.stackLevel;
             if (data.bufferStackLevel !== undefined) state.bufferStackLevel = data.bufferStackLevel;
             if (data.manipulatorCode) state.manipulatorCode = data.manipulatorCode;
+            if (data.manipulatorDraftCode) state.manipulatorDraftCode = data.manipulatorDraftCode;
             if (data.globalCode) state.globalCode = data.globalCode;
+            if (data.globalDraftCode) state.globalDraftCode = data.globalDraftCode;
             if (data.fuelEvent) state.fuelEvent = data.fuelEvent;
             if (data.resourcesMined !== undefined) state.resourcesMined = data.resourcesMined;
             if (data.manualFuelDeposited !== undefined) state.manualFuelDeposited = data.manualFuelDeposited;
@@ -217,7 +221,7 @@ export class GameStateManager {
                     targetPos: null, currentVelocity: { x: 0, y: 0 }, 
                     actionQueue: [], currentAction: null, 
                     holding: ensureIds(b.holding || []), speed: b.speed || 2.0, efficiency: 1, 
-                    active: b.active, loop: b.loop || false, triggerOnce: false, code: b.code, logs: [], 
+                    active: b.active, loop: b.loop || false, triggerOnce: false, code: b.code, draftCode: b.draftCode, logs: [], 
                     lastExecutionTime: 0, crashed: false, carryLevel: b.carryLevel || 0, failureCount: 0, runId: 0, 
                     isRunning: false, rollback: b.rollback || false, rollbackActive: false, moveHistory: [] 
                 })); 

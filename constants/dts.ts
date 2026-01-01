@@ -2,7 +2,8 @@
 export const COMMON_DTS = `
   type Direction = 'up' | 'down' | 'left' | 'right';
   type RoomType = 'buffer' | 'engine' | 'hallway' | 'void' | 'wall' | 'storage' | 'quarters' | 'lab' | 'mining';
-  
+  type BuildingType = 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR';
+
   enum ItemType {
     IRON = 'IRON',
     GOLD = 'GOLD',
@@ -90,6 +91,8 @@ export const BOT_DTS = `
     
     wait(ms: number): Promise<void>;
     waitFor(condition: () => boolean): Promise<void>;
+
+    build(buildingType: BuildingType, options?: { direction?: Direction }): Promise<void>;
   }
   
   declare var bot: BotAPI;
@@ -145,6 +148,8 @@ export const GLOBAL_LIB_DTS = `
     
     wait(ms: number): Promise<void>;
     waitFor(condition: () => boolean): Promise<void>;
+
+    build(buildingType: BuildingType, options?: { direction?: Direction }): Promise<void>;
   }
 
   // --- MANIPULATOR TYPES ---

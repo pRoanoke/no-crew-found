@@ -2,7 +2,7 @@
 import { GameState, Bot, BotAction, ResourceType, ModalType } from '../../types';
 import { 
     CELL_SIZE, BASE_BOT_CAPACITY, BOT_CAPACITY_INC, BASE_STACK_LIMIT, STACK_LIMIT_INC,
-    BASE_BUFFER_STACK, BUFFER_STACK_INC 
+    BASE_BUFFER_STACK, BUFFER_STACK_INC, BUILDING_COSTS
 } from '../../constants';
 import { WorldHelper } from './WorldHelper';
 import { CodeExecutor } from '../CodeExecutor';
@@ -24,7 +24,10 @@ const ERROR_HINTS: Record<string, string> = {
     "Inventory full": "Cargo capacity reached. Check `if (bot.carry < bot.capacity)` or drop items.",
     "Nothing to drop": "Inventory is empty. Check bot.hasItem() before dropping.",
     "Floor full": "Tile stack limit reached. Use `bot.inspect()` to find space and move to a different tile.",
-    "Invalid move": "Check if the direction is valid ('up', 'down', 'left', 'right')."
+    "Invalid move": "Check if the direction is valid ('up', 'down', 'left', 'right').",
+    "Construction failed": "Check if the tile is empty (no buildings) and if sufficient resources are present on the floor.",
+    "Missing Manuscript": "Advanced construction requires the 'Manuscript' item found in the Quarters.",
+    "Invalid Building Type": "Valid types are 'SMELTERY', 'ASSEMBLER', 'CONVEYOR'."
 };
 
 export class BotSystem {
@@ -199,6 +202,9 @@ export class BotSystem {
              // Unified frame-based delay logic
              action.remainingTime = action.payload || 0;
              if (action.remainingTime <= 0) BotSystem.finishAction(state, bot, cb);
+        } else if (action.type === 'BUILD') {
+             // Construction takes longer (1.5 seconds)
+             action.remainingTime = 1500;
         } else {
             // Physical Actions have delay (100ms)
             // We use frame-based countdown instead of setTimeout to stay in sync with the game loop
@@ -227,7 +233,7 @@ export class BotSystem {
                 }
             }
         } else if (action.remainingTime !== undefined) {
-             // Handle delays (Wait, Take, Drop) in the loop
+             // Handle delays (Wait, Take, Drop, Build) in the loop
              action.remainingTime -= 16.66; // Approx 1 frame at 60fps
              if (action.remainingTime <= 0) {
                  BotSystem.finishAction(state, bot, cb);
@@ -371,6 +377,68 @@ export class BotSystem {
         }
         else if (action.type === 'WAIT') {
             action.resolve?.();
+        }
+        else if (action.type === 'BUILD') {
+            const cellInfo = WorldHelper.getCellAt(state, bot.pos.x, bot.pos.y);
+            const { type: buildingType, options } = action.payload || {};
+            
+            if (!state.flags.manuscriptFound) {
+                 action.reject?.("Missing Manuscript");
+            } else if (!cellInfo || cellInfo.cell.building) {
+                 action.reject?.("Construction failed: Tile occupied or invalid");
+            } else {
+                // Valid types?
+                if (!['SMELTERY', 'ASSEMBLER', 'CONVEYOR'].includes(buildingType)) {
+                     action.reject?.("Invalid Building Type");
+                } else {
+                    const costs = BUILDING_COSTS[buildingType as keyof typeof BUILDING_COSTS];
+                    
+                    // Check Costs on floor
+                    const items = [...cellInfo.cell.items];
+                    let canBuild = true;
+                    
+                    for (const [resType, amt] of Object.entries(costs)) {
+                        const count = items.filter(i => i.type === resType).length;
+                        if (count < amt) { canBuild = false; break; }
+                    }
+
+                    if (!canBuild) {
+                         action.reject?.("Construction failed: Insufficient resources on tile");
+                    } else {
+                        // Consume Resources
+                        let newItems = [...cellInfo.cell.items];
+                        for (const [resType, amt] of Object.entries(costs)) {
+                            let needed = amt;
+                            newItems = newItems.filter(i => {
+                                if (i.type === resType && needed > 0) { needed--; return false; }
+                                return true;
+                            });
+                        }
+                        cellInfo.cell.items = newItems;
+
+                        // Create Building
+                        if (buildingType === 'CONVEYOR') {
+                             cellInfo.cell.building = { 
+                                type: 'CONVEYOR', 
+                                status: 'IDLE', 
+                                inventory: [], 
+                                output: [], 
+                                progress: 0,
+                                direction: options?.direction || 'right',
+                                holding: null
+                            };
+                        } else if (buildingType === 'SMELTERY') {
+                             cellInfo.cell.building = { type: 'SMELTERY', status: 'IDLE', inventory: [], output: [], progress: 0 };
+                        } else if (buildingType === 'ASSEMBLER') {
+                             cellInfo.cell.building = { type: 'ASSEMBLER', status: 'IDLE', inventory: [], output: [], progress: 0 };
+                        }
+
+                        cb.log(bot.name, `Constructed ${buildingType}`, 'system');
+                        cb.save();
+                        action.resolve?.();
+                    }
+                }
+            }
         }
 
         bot.currentAction = null;

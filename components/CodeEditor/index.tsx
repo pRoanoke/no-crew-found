@@ -34,7 +34,14 @@ interface CodeEditorProps {
   firstBotFound: boolean;
   editorWidth: number;
   onToggleBotRollback: (id: string) => void;
-  onReady?: () => void; 
+  onReady?: () => void;
+  
+  // Draft props
+  onUpdateManipulatorDraft?: (code: string) => void;
+  onUpdateGlobalDraft?: (code: string) => void;
+  onUpdateBotDraft?: (id: string, code: string) => void;
+  manipulatorDraftCode?: string;
+  globalDraftCode?: string;
 }
 
 export const CodeEditor: React.FC<CodeEditorProps> = ({
@@ -62,7 +69,12 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   firstBotFound,
   editorWidth,
   onToggleBotRollback,
-  onReady
+  onReady,
+  onUpdateManipulatorDraft,
+  onUpdateGlobalDraft,
+  onUpdateBotDraft,
+  manipulatorDraftCode,
+  globalDraftCode
 }) => {
   const [tempCode, setTempCode] = useState('');
   const [showDocs, setShowDocs] = useState(false);
@@ -87,6 +99,13 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   // Sync tempCode immediately when activeTab changes during render to prevent stale prop flash
   const [prevActiveTab, setPrevActiveTab] = useState(activeTab);
   
+  const getInitialCode = (tabId: string) => {
+     if (tabId === 'manipulator') return manipulatorDraftCode || manipulatorCode;
+     if (tabId === 'global') return globalDraftCode || globalCode;
+     const bot = bots.find(b => b.id === tabId);
+     return bot ? (bot.draftCode || bot.code) : '';
+  };
+  
   const getDeployedCode = (tabId: string) => {
      if (tabId === 'manipulator') return manipulatorCode;
      if (tabId === 'global') return globalCode;
@@ -98,7 +117,8 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       setPrevActiveTab(activeTab);
       // Synchronous update of tempCode
       const draft = draftsRef.current[activeTab];
-      const code = draft !== undefined ? draft : getDeployedCode(activeTab);
+      // Use draft from ref if exists, else fall back to saved draft or deployed code
+      const code = draft !== undefined ? draft : getInitialCode(activeTab);
       setTempCode(code);
       setExecutionLine(undefined);
       setEditingTabId(null);
@@ -148,10 +168,14 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   }, [activeTab]);
 
   useEffect(() => {
+      // Sync from outside changes (e.g. upgrades/tutorials/resets)
       if (activeTab === 'manipulator' && !draftsRef.current['manipulator_dirty']) {
-          setTempCode(manipulatorCode);
+          // If manipulator code changed externally and we haven't typed yet, sync up
+          // Note: This logic is tricky with drafts. We rely on the parent sending new draftCode/code.
+          const fresh = getInitialCode('manipulator');
+          if (fresh !== tempCode) setTempCode(fresh);
       }
-  }, [manipulatorCode]);
+  }, [manipulatorCode, manipulatorDraftCode]);
 
   useEffect(() => {
       const handleOpenDocs = (e: any) => {
@@ -168,6 +192,11 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     setTempCode(val);
     draftsRef.current[activeTab] = val;
     if (activeTab === 'manipulator') draftsRef.current['manipulator_dirty'] = 'true';
+    
+    // Save draft to Engine
+    if (isManipulator) onUpdateManipulatorDraft?.(val);
+    else if (isGlobal) onUpdateGlobalDraft?.(val);
+    else onUpdateBotDraft?.(activeTab, val);
   };
 
   const handleSave = () => {
@@ -223,7 +252,10 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       }
   }
 
-  const hasUnsavedChanges = ((activeBot && activeBot.code !== tempCode) || (isManipulator && manipulatorCode !== tempCode));
+  // Compare draft vs deployed
+  const deployedCode = getDeployedCode(activeTab);
+  const hasUnsavedChanges = tempCode !== deployedCode;
+  
   const editorPath = activeTab.endsWith('.js') ? activeTab : `${activeTab}.js`;
 
   return (
@@ -254,7 +286,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
              <MonacoWrapper 
                 activeTab={activeTab}
                 value={tempCode}
-                defaultValue={getDeployedCode(activeTab)}
+                defaultValue={getInitialCode(activeTab)}
                 editorPath={editorPath}
                 typeDefinitions={typeDefinitions}
                 executionLine={executionLine}

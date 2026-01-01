@@ -359,7 +359,11 @@ export class GameEngine {
   public triggerBotExecution(id: string, code?: string) {
       const bot = this.state.bots.find(b => b.id === id);
       if(bot) {
-          if(code) bot.code = code;
+          if(code) { 
+              bot.code = code; 
+              // Sync draft to code to ensure consistency
+              bot.draftCode = code; 
+          }
           bot.active = true;
           bot.triggerOnce = true;
           bot.crashed = false;
@@ -370,15 +374,46 @@ export class GameEngine {
 
   public updateBotCode(id: string, code: string) {
       const bot = this.state.bots.find(b => b.id === id);
-      if(bot) { bot.code = code; bot.crashed = false; bot.failureCount = 0; bot.actionQueue = []; bot.currentAction = null; bot.runId++; this.saveGame(); }
+      if(bot) { 
+          bot.code = code; 
+          bot.draftCode = code; 
+          bot.crashed = false; 
+          bot.failureCount = 0; 
+          bot.actionQueue = []; 
+          bot.currentAction = null; 
+          bot.runId++; 
+          this.saveGame(); 
+      }
   }
 
   public updateManipulatorCode(code: string) {
-      this.state.manipulatorCode = code; this.state.manipulator.crashed = false; this.state.manipulator.runId++; this.saveGame();
+      this.state.manipulatorCode = code; 
+      this.state.manipulatorDraftCode = code;
+      this.state.manipulator.crashed = false; 
+      this.state.manipulator.runId++; 
+      this.saveGame();
   }
 
   public updateGlobalCode(code: string) {
-      this.state.globalCode = code; this.state.bots.forEach(b => b.runId++); this.state.manipulator.runId++; this.saveGame();
+      this.state.globalCode = code; 
+      this.state.globalDraftCode = code;
+      this.state.bots.forEach(b => b.runId++); 
+      this.state.manipulator.runId++; 
+      this.saveGame();
+  }
+
+  // --- DRAFT UPDATES (Auto-save without deploy) ---
+  public updateBotDraft(id: string, code: string) {
+      const bot = this.state.bots.find(b => b.id === id);
+      if(bot) { bot.draftCode = code; }
+  }
+
+  public updateManipulatorDraft(code: string) {
+      this.state.manipulatorDraftCode = code;
+  }
+
+  public updateGlobalDraft(code: string) {
+      this.state.globalDraftCode = code;
   }
 
   public toggleBotActive(id: string) {
@@ -423,11 +458,9 @@ export class GameEngine {
           this.state.flags.firstBotFound = true;
           
           // Switch to template code based on experience
-          if (this.state.flags.experiencedMode) {
-              bot.code = AUTOMATION_READY_CODE_EXP;
-          } else {
-              bot.code = AUTOMATION_READY_CODE_RECRUIT;
-          }
+          const template = this.state.flags.experiencedMode ? AUTOMATION_READY_CODE_EXP : AUTOMATION_READY_CODE_RECRUIT;
+          bot.code = template;
+          bot.draftCode = template;
 
           bot.active = false; 
           bot.loop = false; 
@@ -442,8 +475,10 @@ export class GameEngine {
   public resumeEntity(id: string) { /* Simplified reset logic if needed */ }
   
   public chooseTutorial(exp: boolean) {
+      const template = exp ? DEFAULT_BOT_CODE_EXP : DEFAULT_BOT_CODE_RECRUIT;
       if(this.state.bots[0]) {
-          this.state.bots[0].code = exp ? DEFAULT_BOT_CODE_EXP : DEFAULT_BOT_CODE_RECRUIT;
+          this.state.bots[0].code = template;
+          this.state.bots[0].draftCode = template;
       }
       this.state.flags.experiencedMode = exp;
       this.state.flags.showTutorialBasics = !exp;
@@ -465,6 +500,7 @@ export class GameEngine {
           
           // Working Manipulator
           this.state.manipulatorCode = DEFAULT_MANIPULATOR_CODE;
+          this.state.manipulatorDraftCode = DEFAULT_MANIPULATOR_CODE;
           this.state.manipulator.runId++; 
 
           // Open Storage Bays
@@ -482,7 +518,7 @@ export class GameEngine {
                     pos: { x: miningSpawn.x, y: miningSpawn.y }, 
                     targetPos: null, currentVelocity: { x: 0, y: 0 }, actionQueue: [], currentAction: null, 
                     holding: [], speed: 2.0, efficiency: 1, active: false, loop: false, triggerOnce: false, 
-                    code: DEFAULT_BOT_CODE_RECRUIT, logs: [], lastExecutionTime: 0, crashed: false, 
+                    code: DEFAULT_BOT_CODE_RECRUIT, draftCode: DEFAULT_BOT_CODE_RECRUIT, logs: [], lastExecutionTime: 0, crashed: false, 
                     carryLevel: 0, failureCount: 0, runId: 0, isRunning: false,
                     rollback: false, rollbackActive: false, moveHistory: []
                 };

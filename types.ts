@@ -72,7 +72,7 @@ export interface Manipulator extends GameEntity {
   runId?: number;
 }
 
-export type ActionType = 'MOVE' | 'TAKE' | 'DROP' | 'TAKE_ONE' | 'DROP_ONE' | 'WAIT';
+export type ActionType = 'MOVE' | 'TAKE' | 'DROP' | 'TAKE_ONE' | 'DROP_ONE' | 'WAIT' | 'BUILD';
 
 export interface BotAction {
   type: ActionType;
@@ -102,6 +102,7 @@ export interface Bot extends GameEntity {
   efficiency: number;
   carryLevel: number; // 0 = Base capacity, +1 per level
   code: string;
+  draftCode?: string; // Unsaved code
   logs: string[];
   
   active: boolean; // "Power On" - allows executing queued actions
@@ -196,7 +197,9 @@ export interface GameState {
   doors: Door[]; // Animated doors
   manipulator: Manipulator;
   manipulatorCode: string; // Persisted code
+  manipulatorDraftCode?: string; // Unsaved code
   globalCode: string; // Shared Library
+  globalDraftCode?: string; // Unsaved code
   bots: Bot[];
   logs: LogEntry[];
   tick: number;

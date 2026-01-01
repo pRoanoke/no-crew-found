@@ -47,7 +47,7 @@ export class APIFactory {
                             man.targetResourceId = arg.id;
 
                             // --- PREDICTIVE AIMING ---
-                            // Calculate where the resource will be when the arm extends
+                            // Calculate where the arm will be when it extends
                             const driftMod = PhysicsSystem.getDriftMod(state);
                             const animationSpeed = state.fuel > 0 ? 1.5 : 0.5; // Matches ManipulatorSystem update logic
 
@@ -168,7 +168,10 @@ export class APIFactory {
                 while(!condition()) {
                     await queueAction('WAIT', 50);
                 }
-            }
+            },
+
+            // Construction
+            build: (buildingType: string, options?: any) => queueAction('BUILD', { type: buildingType, options }),
         };
     }
 

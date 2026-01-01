@@ -289,6 +289,11 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                                 onUpdateManipulator={(c) => { actions.setManipulatorCode(c); engine.updateManipulatorCode(c); engine['log']('System', 'Manipulator updated.'); }}
                                 onUpdateGlobal={(c) => { actions.setGlobalCode(c); engine.updateGlobalCode(c); engine['log']('System', 'Global Lib updated.'); }}
                                 onUpdateBot={(id, c) => { engine.updateBotCode(id, c); engine['log']('System', 'Bot code updated.'); actions.setBots([...engine.state.bots]); }}
+                                
+                                onUpdateManipulatorDraft={(c) => engine.updateManipulatorDraft(c)}
+                                onUpdateGlobalDraft={(c) => engine.updateGlobalDraft(c)}
+                                onUpdateBotDraft={(id, c) => engine.updateBotDraft(id, c)}
+                                
                                 onRenameBot={(id, n) => { engine.renameBot(id, n); actions.setBots([...engine.state.bots]); }}
                                 onBuyBot={() => { engine.buyBot(); actions.setBots([...engine.state.bots]); }}
                                 onUpgradeManipulator={(t) => { engine.upgradeManipulator(t); actions.setManipulator({...engine.state.manipulator}); actions.setCredits(engine.state.credits); }}
@@ -303,6 +308,9 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                                 editorWidth={editorWidth}
                                 onToggleBotRollback={(id) => { engine.setBotRollback(id, !engine.state.bots.find(b => b.id === id)?.rollback); actions.setBots([...engine.state.bots]); }}
                                 onReady={onEditorReady}
+                                
+                                manipulatorDraftCode={engine.state.manipulatorDraftCode}
+                                globalDraftCode={engine.state.globalDraftCode}
                             />
                         </div>
                         
