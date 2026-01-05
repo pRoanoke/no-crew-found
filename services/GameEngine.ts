@@ -7,7 +7,8 @@ import {
     DEFAULT_BOT_CODE_RECRUIT, DEFAULT_BOT_CODE_EXP,
     DEFAULT_MANIPULATOR_CODE, BUILDING_COSTS,
     STORAGE_COLS, STORAGE_ROWS, QUARTERS_COLS, QUARTERS_ROWS,
-    LAB_COLS, LAB_ROWS, MINING_COLS, MINING_ROWS, HALLWAY_LENGTH_TILES, HALLWAY_WIDTH_TILES
+    LAB_COLS, LAB_ROWS, MINING_COLS, MINING_ROWS, HALLWAY_LENGTH_TILES, HALLWAY_WIDTH_TILES,
+    DEFAULT_GLOBAL_CODE_RECRUIT, DEFAULT_GLOBAL_CODE_EXP
 } from '../constants';
 
 import { GameStateManager } from './engine/GameStateManager';
@@ -623,6 +624,11 @@ export class GameEngine {
       }
       this.state.flags.experiencedMode = exp;
       this.state.flags.showTutorialBasics = !exp;
+      
+      // Update Global Lib based on difficulty
+      const globalTemplate = exp ? DEFAULT_GLOBAL_CODE_EXP : DEFAULT_GLOBAL_CODE_RECRUIT;
+      this.state.globalCode = globalTemplate;
+      this.state.globalDraftCode = globalTemplate;
 
       if (exp) {
           // --- EXPERIENCED START SETUP ---

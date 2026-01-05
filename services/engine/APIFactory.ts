@@ -14,13 +14,25 @@ import { PhysicsSystem } from './PhysicsSystem';
 export class APIFactory {
 
     static createManipulatorAPI(man: Manipulator, state: GameState, cb: IEngineCallbacks) {
+        const SENSOR_RADIUS_BASE = 6.0; // Increased base radius (was 4.0)
+        const CONE_ANGLE = 45 * (Math.PI / 180); // 45 Degree half-angle (Forward cone)
+
+        const isInCone = (dx: number, dy: number) => {
+            // Forward means positive X (Right)
+            if (dx <= 0) return false;
+            // Check Angle: angle = atan2(dy, dx). Check abs(angle) < limit.
+            const angle = Math.atan2(dy, dx);
+            return Math.abs(angle) < CONE_ANGLE;
+        };
+
         return {
             sensor: () => {
-                const r = (4.0 + man.rangeLevel * 2) * CELL_SIZE;
+                const r = (SENSOR_RADIUS_BASE + man.rangeLevel * 2) * CELL_SIZE;
+                const rSq = r * r;
                 return state.resources.filter(res => {
                     const dx = res.pos.x - man.pos.x;
                     const dy = res.pos.y - man.pos.y;
-                    return (dx*dx + dy*dy) <= r*r;
+                    return (dx*dx + dy*dy) <= rSq && isInCone(dx, dy);
                 }).map(r => ({ x: r.pos.x, y: r.pos.y, type: r.type, id: r.id, value: r.value }));
             },
             grab: (arg: any) => {
@@ -44,6 +56,18 @@ export class APIFactory {
                     if (arg && arg.id) {
                         const res = state.resources.find(r => r.id === arg.id);
                         if (res) {
+                            // VALIDATE RANGE AND CONE AGAIN
+                            const r = (SENSOR_RADIUS_BASE + man.rangeLevel * 2) * CELL_SIZE;
+                            const rSq = r * r;
+                            const dx = res.pos.x - man.pos.x;
+                            const dy = res.pos.y - man.pos.y;
+                            
+                            if ((dx*dx + dy*dy) > rSq || !isInCone(dx, dy)) {
+                                cb.log('Manipulator', 'Target out of range or sensor cone.', 'error');
+                                resolve(false);
+                                return;
+                            }
+
                             man.targetResourceId = arg.id;
 
                             // --- PREDICTIVE AIMING ---

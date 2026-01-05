@@ -123,8 +123,9 @@ export const drawManipulator = (ctx: CanvasRenderingContext2D, man: Manipulator,
     }
 
     if (showS) {
-        const r = (4.0 + man.rangeLevel * 2) * 24;
-        const limit = 70 * (Math.PI / 180);
+        // Visual Match for API logic: Base 6.0 + (level * 2), cell size 24.
+        const r = (6.0 + man.rangeLevel * 2) * 24;
+        const limit = 45 * (Math.PI / 180); // 45 degrees
         ctx.save();
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
         ctx.setLineDash([4, 4]);

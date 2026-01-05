@@ -1,6 +1,6 @@
 
 import { GameState, ResourceType } from '../../types';
-import { BASE_BUFFER_STACK, BUFFER_STACK_INC } from '../../constants';
+import { BASE_BUFFER_STACK, BUFFER_STACK_INC, BEGINNER_GRAB_FUNC } from '../../constants';
 import { APIFactory } from './APIFactory';
 import { CodeExecutor } from '../CodeExecutor';
 import { IEngineCallbacks } from './BotSystem';
@@ -64,6 +64,19 @@ export class ManipulatorSystem {
                             if (man.holding.type === ResourceType.CARBONITE) {
                                 if (!state.flags.carboniteHarvested) {
                                     state.flags.carboniteHarvested = true;
+                                    
+                                    // AUTOMATIC HELPER INJECTION (Recruit Mode Only)
+                                    if (state.flags.showTutorialBasics) {
+                                        state.globalCode += BEGINNER_GRAB_FUNC;
+                                        state.globalDraftCode = state.globalCode;
+                                        // Bump Run IDs to refresh context
+                                        state.manipulator.runId++;
+                                        state.bots.forEach(b => b.runId++);
+                                        
+                                        cb.log('System', 'Global Library Updated: grab() helper added.', 'system');
+                                        cb.showToast('NEW FUNCTION', 'Use await grab(ItemType.CARBONITE) to simplify your code!', 'info');
+                                    }
+                                    
                                     cb.save();
                                 }
                                 window.dispatchEvent(new CustomEvent('resource-mined', { detail: { type: 'CARBONITE', x: cell.x, y: cell.y } }));

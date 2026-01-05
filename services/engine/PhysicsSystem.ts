@@ -28,10 +28,10 @@ export class PhysicsSystem {
         const driftMod = PhysicsSystem.getDriftMod(state);
         const fuelRatio = state.maxFuel > 0 ? state.fuel / state.maxFuel : 0;
 
-        // Spawn Rate Balancing
-        const baseSpawnRate = 20;
+        // Spawn Rate Balancing - FASTER SPAWNS
+        const baseSpawnRate = 10; // Was 20
         const spawnPenalty = Math.floor(fuelRatio * 15);
-        const spawnRate = hasFuel ? (baseSpawnRate + spawnPenalty) : 120;
+        const spawnRate = hasFuel ? (baseSpawnRate + spawnPenalty) : 100;
 
         // Spawn particles logic
         for (let i = state.particles.length - 1; i >= 0; i--) {

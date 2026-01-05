@@ -60,8 +60,8 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
                 'editor.foreground': '#e2e8f0', // Slate-200
                 'editor.lineHighlightBackground': '#1e293b', // Slate-800
                 'editorCursor.foreground': '#38bdf8',
-                'editor.selectionBackground': '#1e293b',
-                'editor.inactiveSelectionBackground': '#1e293b',
+                'editor.selectionBackground': '#2563eb66', // Blue-600 with opacity (High Visibility)
+                'editor.inactiveSelectionBackground': '#2563eb33',
                 'editorLineNumber.foreground': '#475569',
                 'editorLineNumber.activeForeground': '#94a3b8'
             }

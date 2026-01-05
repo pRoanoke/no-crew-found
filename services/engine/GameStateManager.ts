@@ -10,7 +10,7 @@ import {
     LAB_START_X, LAB_START_Y, LAB_COLS, LAB_ROWS, LAB_GRID_WIDTH, LAB_GRID_HEIGHT,
     MINING_START_X, MINING_START_Y, MINING_COLS, MINING_ROWS, MINING_GRID_WIDTH,
     SHIP_NOSE_X, SHIP_CENTER_Y,
-    DEFAULT_BOT_CODE_RECRUIT, BROKEN_MANIPULATOR_CODE, DEFAULT_GLOBAL_CODE,
+    DEFAULT_BOT_CODE_RECRUIT, BROKEN_MANIPULATOR_CODE, DEFAULT_GLOBAL_CODE_RECRUIT,
     BUFFER_GRID_HEIGHT
 } from '../../constants';
 
@@ -89,7 +89,7 @@ export class GameStateManager {
             credits: 0, fuel: INITIAL_FUEL, maxFuel: MAX_FUEL_CAPACITY, resources: initialResources, backgroundStars: stars, particles: [], 
             bufferGrid, engineGrid, hallwayGrid, storageGrid, quartersGrid, labGrid, miningGrid, doors, 
             manipulator: { id: 'arm-01', pos: manipPos, rangeLevel: 0, speedLevel: 0, cooldown: 0, maxCooldown: 60, holding: null, targetResourceId: null, armPos: { ...manipPos }, targetPos: { ...manipPos }, state: 'IDLE', crashed: false, isRunning: false, runId: 0 }, 
-            manipulatorCode: BROKEN_MANIPULATOR_CODE, globalCode: DEFAULT_GLOBAL_CODE, bots: [initialBot], logs: [], tick: 0, stackLevel: 0, bufferStackLevel: 0, resourcesMined: 0, manualFuelDeposited: 0, resourcesRefined: 0,
+            manipulatorCode: BROKEN_MANIPULATOR_CODE, globalCode: DEFAULT_GLOBAL_CODE_RECRUIT, bots: [initialBot], logs: [], tick: 0, stackLevel: 0, bufferStackLevel: 0, resourcesMined: 0, manualFuelDeposited: 0, resourcesRefined: 0,
             flags: { 
                 firstBotFound: false, storageUnlocked: false, manuscriptFound: false, tutorialComplete: false, showTutorialBasics: false, experiencedMode: false, editorUnlocked: false, generatorInspected: false, carboniteHarvested: false, carboniteDelivered: false, automationStarted: false, introSequenceComplete: false, 
                 seenTutorials: [] 

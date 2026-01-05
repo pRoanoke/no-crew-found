@@ -307,14 +307,15 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[], st
                     // Draw Pill Background for number
                     ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
                     ctx.beginPath();
-                    ctx.roundRect(0, 0, 16, 10, 4);
+                    // Centered pill (width 16, height 10, centered at 0,0)
+                    ctx.roundRect(-8, -5, 16, 10, 4);
                     ctx.fill();
 
                     ctx.fillStyle = 'white';
                     ctx.font = 'bold 10px monospace';
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
-                    ctx.fillText(c.items.length.toString(), 8, 5);
+                    ctx.fillText(c.items.length.toString(), 0, 0); // Text centered
                 }
             } else {
                 // Mixed Types: Draw 2x2 Grid (Max 4 types shown)
@@ -332,10 +333,13 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[], st
                     // Small count for each type if > 1
                     if (counts[t] > 1) {
                         ctx.fillStyle = 'rgba(0,0,0,0.8)';
-                        ctx.fillRect(0,0,8,8);
+                        // Centered small pill for multi-stack
+                        ctx.fillRect(-4, -4, 8, 8);
                         ctx.fillStyle = 'white';
                         ctx.font = 'bold 8px monospace';
-                        ctx.fillText(counts[t].toString(), 4, 6);
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(counts[t].toString(), 0, 0);
                     }
                     ctx.restore();
                 });

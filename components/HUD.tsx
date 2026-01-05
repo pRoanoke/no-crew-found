@@ -112,7 +112,10 @@ const HUD: React.FC<HUDProps> = ({
                         </div>
                         <div className="p-3 bg-black/20 space-y-2">
                             {tasks.map((task) => (
-                                <div key={task.id} className="flex gap-2 items-start">
+                                <div 
+                                    key={task.id} 
+                                    className={`flex gap-2 items-start transition-all duration-1000 ${task.complete ? 'opacity-0 h-0 overflow-hidden' : 'opacity-100'}`}
+                                >
                                     <span className={`text-[10px] mt-0.5 ${task.complete ? 'text-emerald-500' : 'text-slate-600'}`}>
                                         {task.complete ? '☑' : '☐'}
                                     </span>
@@ -121,8 +124,8 @@ const HUD: React.FC<HUDProps> = ({
                                     </p>
                                 </div>
                             ))}
-                            {tasks.length === 0 && (
-                                <p className="text-[0.625rem] text-slate-500 italic text-center">No active objectives</p>
+                            {tasks.every(t => t.complete) && (
+                                <p className="text-[0.625rem] text-slate-500 italic text-center animate-pulse">Pending new orders...</p>
                             )}
                         </div>
                     </div>

@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { GameEngine } from '../services/GameEngine';
-import { ModalType, GameState, LogEntry, Bot, Manipulator } from '../types';
+import { ModalType, GameState, LogEntry, Bot, Manipulator, ResourceType } from '../types';
 import { audioManager } from '../services/AudioManager';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, BUFFER_START_X, BUFFER_START_Y, CELL_SIZE } from '../constants';
 
@@ -207,8 +207,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
             complete: isIronRefinedComplete 
         });
 
-        // 3. Check Gear Fabrication (Phase 2: Gears)
-        // Trigger only if Smeltery exists and Iron complete
+        // 3. Check Assembler Built (Phase 2)
         if (hasSmeltery && isIronRefinedComplete) {
             const hasAssembler = 
                 engine.state.storageGrid.some(c => c.building?.type === 'ASSEMBLER') ||
@@ -222,19 +221,59 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                 complete: hasAssembler
             });
 
-            const gearTarget = 10; // Total refined count (5 iron + 5 gears)
-            const isGearComplete = refined >= gearTarget;
-            const gearsMade = Math.max(0, refined - ironTarget);
-            
-            tasks.push({
-                id: 'fabricate-gears',
-                text: `Fabricate GEARS (${gearsMade}/${gearTarget - ironTarget})`,
-                complete: isGearComplete
-            });
+            // 4. Setup Copper Processing (Refine Copper)
+            // Need to check if user has refined Copper ingots. 
+            // We can approximate this by checking the total refined count vs what we expect.
+            // But state.resourcesRefined counts ANY refinement.
+            // Let's count actual Copper Ingots in storage/bots to see if they figured it out.
+            const copperIngotCount = 
+                engine.state.storageGrid.reduce((acc, cell) => acc + cell.items.filter(i => i.type === ResourceType.COPPER_INGOT).length, 0) +
+                engine.state.bots.reduce((acc, b) => acc + b.holding.filter(i => i.type === ResourceType.COPPER_INGOT).length, 0) +
+                // Check Assembler inventory for Copper Ingots (as input)
+                engine.state.storageGrid.reduce((acc, cell) => acc + (cell.building?.inventory.filter(i => i.type === ResourceType.COPPER_INGOT).length || 0), 0);
 
-            if (hasAssembler && isGearComplete) {
-                isTaskComplete = true;
-                tasks.push({ id: 'done', text: "Logistics systems operational.", complete: true });
+            const copperTarget = 5;
+            const isCopperRefinedComplete = copperIngotCount >= copperTarget;
+
+            if (hasAssembler) {
+                tasks.push({
+                    id: 'setup-copper',
+                    text: `Setup Copper Processing (Refine ${Math.min(copperIngotCount, copperTarget)}/${copperTarget} Copper Ingots)`,
+                    complete: isCopperRefinedComplete
+                });
+                
+                // Hint for copper
+                if (!isCopperRefinedComplete) {
+                     // Check if manipulator code has 'COPPER'
+                     const manipCode = engine.state.manipulatorCode;
+                     if (!manipCode.includes('COPPER') && !manipCode.includes('ItemType.COPPER')) {
+                         tasks.push({
+                             id: 'hint-copper-code',
+                             text: "HINT: Update Manipulator code to grab COPPER",
+                             complete: false
+                         });
+                     }
+                }
+            }
+
+            // 5. Construct Lab
+            if (isCopperRefinedComplete) {
+                const hasLab = 
+                    engine.state.storageGrid.some(c => c.building?.type === 'LAB') ||
+                    engine.state.quartersGrid.some(c => c.building?.type === 'LAB') ||
+                    engine.state.labGrid.some(c => c.building?.type === 'LAB') ||
+                    engine.state.miningGrid.some(c => c.building?.type === 'LAB');
+
+                tasks.push({
+                    id: 'build-lab',
+                    text: "Construct RESEARCH LAB (Needs 10 Iron Ingots, 5 Copper Ore)",
+                    complete: hasLab
+                });
+
+                if (hasLab) {
+                    isTaskComplete = true;
+                    tasks.push({ id: 'done', text: "Expansion Phase Complete.", complete: true });
+                }
             }
         }
     } else {

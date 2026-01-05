@@ -263,7 +263,31 @@ await findAndGrab(bot, [{ type: ItemType.CARBONITE, count: 5 }])
 await fillEngineAndReturn(bot.getGridPos().col);
 `.trim();
 
-export const DEFAULT_GLOBAL_CODE = `
+export const DEFAULT_GLOBAL_CODE_RECRUIT = `
+// Shared Library
+// Define helper functions here to use them in any Bot or the Manipulator.
+`.trim();
+
+export const BEGINNER_GRAB_FUNC = `
+/**
+ * Helper: Grab a specific resource
+ * Usage: await grab(ItemType.CARBONITE);
+ */
+async function grab(type) {
+  // Only works for Manipulator
+  if (typeof manipulator === 'undefined') return false;
+  
+  const resources = manipulator.sensor();
+  const target = resources.find(r => r.type === type);
+  
+  if (target) {
+    return await manipulator.grab(target);
+  }
+  return false;
+}
+`;
+
+export const DEFAULT_GLOBAL_CODE_EXP = `
 // Shared Library
 // ============================================
 // Helper functions for Bots and Manipulator
