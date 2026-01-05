@@ -12,6 +12,7 @@ interface MonacoWrapperProps {
     executionLine?: number;
     editorPath: string;
     typeDefinitions: { content: string; filePath: string }[];
+    customAsyncKeywords?: string[];
     onChange: (val: string | undefined) => void;
     onMount: (editor: any, monaco: any) => void;
     onSelectionChange: (text: string) => void;
@@ -26,6 +27,7 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
                                                                 executionLine,
                                                                 editorPath,
                                                                 typeDefinitions,
+                                                                customAsyncKeywords = [],
                                                                 onChange,
                                                                 onMount,
                                                                 onSelectionChange,
@@ -34,8 +36,6 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
                                                             }) => {
     const editorRef = useRef<any>(null);
     const monaco = useMonaco();
-    // No longer using ref for decorations because we will scan model decorations dynamically
-    // const decorationsRef = useRef<any[]>([]); 
     const lintDisposerRef = useRef<null | (() => void)>(null);
 
     // --- BEFORE MOUNT: GLOBAL CONFIGURATION ---
@@ -95,7 +95,6 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
         if (monaco && editorRef.current) {
             monaco.editor.setTheme(THEME_NAME);
             editorRef.current.layout();
-            // Removed forceColorRendering() to fix lag
         }
     }, [activeTab, monaco]);
 
@@ -112,13 +111,34 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
             const code = model.getValue();
             const customMarkers: any[] = [];
 
-            const actionRegex = /\b(bot\.(?:move|take|drop|takeOne|dropOne)|manipulator\.grab)\s*\(/g;
+            // Standard Async APIs
+            const STANDARD_ASYNC = [
+                'bot.move', 'bot.take', 'bot.drop', 'bot.takeOne', 
+                'bot.dropOne', 'bot.wait', 'bot.waitFor', 'bot.build', 
+                'manipulator.grab'
+            ];
+            
+            // Combine with user custom functions, removing duplicates
+            const allAsyncKeywords = Array.from(new Set([...STANDARD_ASYNC, ...customAsyncKeywords]));
+            
+            // Escape for regex
+            const keywordPattern = allAsyncKeywords.map(k => k.replace(/\./g, '\\.')).join('|');
+            
+            // REGEX EXPLANATION:
+            // (?<!function\s+)  -> Negative Lookbehind: Match NOT preceded by "function " (ignores declarations)
+            // \b                -> Word boundary
+            // (${pattern})      -> The function name
+            // \s*               -> Optional whitespace
+            // \(                -> Opening parenthesis (Function Call)
+            const actionRegex = new RegExp(`(?<!function\\s+)\\b(${keywordPattern})\\s*\\(`, 'g');
 
             let match;
             while ((match = actionRegex.exec(code)) !== null) {
                 const idx = match.index;
                 const pos = model.getPositionAt(idx);
                 const lineContent = model.getLineContent(pos.lineNumber);
+                
+                // Ignore comments (Simple check)
                 const textBeforeInLine = lineContent.substring(0, pos.column - 1);
                 if (textBeforeInLine.includes('//')) continue;
 
@@ -126,15 +146,24 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
                 let found = false;
                 let charsScanned = 0;
 
+                // Scan backwards for 'await'
+                // We look for the 'await' keyword in the characters preceding the function call
                 while (cursor >= 0 && charsScanned < 500) {
                     const char = code[cursor];
+                    // Skip whitespace
                     if (!/\s/.test(char)) {
+                        // Check if the 5 chars ending at cursor match 'await'
+                        // cursor points to last char of 'await' (t)
                         if (cursor >= 4 && code.substring(cursor - 4, cursor + 1) === 'await') {
                             const beforeAwait = cursor - 5;
+                            // Ensure 'await' is a distinct word
                             if (beforeAwait < 0 || /[^a-zA-Z0-9_$]/.test(code[beforeAwait])) {
                                 found = true;
                             }
                         }
+                        // If we hit any other non-whitespace char (like ; or }), we assume await is missing for THIS call
+                        // Exception: 'return' might return the promise, which is valid, but for beginners we enforce await.
+                        // We stop scanning.
                         break;
                     }
                     cursor--;
@@ -148,7 +177,7 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
                         startColumn: pos.column,
                         endLineNumber: pos.lineNumber,
                         endColumn: pos.column + match[1].length,
-                        message: "Missing 'await'! Physical actions return Promises and must be awaited.",
+                        message: `Missing 'await'! '${match[1]}' is a physical action/async function and returns a Promise.`,
                         source: 'Linter'
                     });
                 }
@@ -181,7 +210,7 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
             changeDisposable.dispose();
             markerDisposable.dispose();
         };
-    }, [onValidate, monaco]);
+    }, [onValidate, monaco, customAsyncKeywords]);
 
     // --- TAB SWITCH HANDLER ---
     useEffect(() => {

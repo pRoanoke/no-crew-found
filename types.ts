@@ -8,7 +8,10 @@ export enum ResourceType {
   CARBONITE = 'CARBONITE',
   CHEST = 'CHEST',
   IRON_INGOT = 'IRON_INGOT',
+  COPPER_INGOT = 'COPPER_INGOT',
+  WIRE = 'WIRE',
   GEAR = 'GEAR',
+  MICRO_SCHEME = 'MICRO_SCHEME'
 }
 
 export enum BuildingType {
@@ -70,6 +73,8 @@ export interface Building {
     // Conveyor specific
     direction?: 'up' | 'down' | 'left' | 'right';
     holding?: Item | null; 
+    // Assembler specific
+    recipe?: string; 
 }
 
 export interface GridCell {
@@ -130,6 +135,7 @@ export interface Bot extends GameEntity {
   carryLevel: number; // 0 = Base capacity, +1 per level
   code: string;
   draftCode?: string; // Unsaved code
+  overrideCode?: string; // Temporary code for "Run Selection"
   logs: string[];
   
   active: boolean; // "Power On" - allows executing queued actions
@@ -145,6 +151,7 @@ export interface Bot extends GameEntity {
   // Async Execution Tracking
   runId: number; // Increments on code change/restart to invalidate old Promises
   isRunning: boolean; // True if the Async function is currently active
+  executionLineOffset?: number; // Offset for Run Selection code mapping
   
   lastExecutionTime: number;
   
@@ -243,6 +250,8 @@ export interface GameState {
   // Progression
   resourcesMined: number;
   manualFuelDeposited: number; // Track manual deposits for automation trigger
+  resourcesRefined: number; // New: Track items processed in smeltery/assembler
+  
   flags: {
     // Logic Flags (Keep explicit as they trigger mechanics)
     firstBotFound: boolean;

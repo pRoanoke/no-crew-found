@@ -29,6 +29,25 @@ export const drawItemShape = (ctx: CanvasRenderingContext2D, type: ResourceType)
         ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-6, -4, 12, 8); 
         ctx.fillStyle = '#f1f5f9'; ctx.fillRect(-4, -2, 8, 2); 
     }
+    else if (type === ResourceType.COPPER_INGOT) {
+        ctx.fillStyle = '#f97316'; ctx.fillRect(-6, -4, 12, 8);
+        ctx.fillStyle = '#fdba74'; ctx.fillRect(-4, -2, 8, 2);
+    }
+    else if (type === ResourceType.WIRE) {
+        ctx.strokeStyle = '#fdba74';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(-3, 0, 3, 0, Math.PI * 2);
+        ctx.arc(3, 0, 3, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+    else if (type === ResourceType.MICRO_SCHEME) {
+        ctx.fillStyle = '#22c55e'; // Green
+        ctx.fillRect(-6, -6, 12, 12);
+        ctx.fillStyle = '#fbbf24'; // Gold legs
+        ctx.fillRect(-8, -4, 2, 2); ctx.fillRect(-8, 2, 2, 2);
+        ctx.fillRect(6, -4, 2, 2);  ctx.fillRect(6, 2, 2, 2);
+    }
     else if (type === ResourceType.GEAR) { 
         ctx.fillStyle = '#60a5fa'; 
         ctx.beginPath(); 
@@ -68,6 +87,13 @@ const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, state: G
     ctx.save();
     ctx.translate(c.x, c.y);
     
+    // Scale Animation for working machines
+    if (c.building.status === 'PROCESSING') {
+        // Sine wave between ~0.9 and 1.1
+        const pulse = 1.0 - (Math.sin(Date.now() / 150) * 0.08); 
+        ctx.scale(pulse, pulse);
+    }
+
     if (c.building.type === 'SMELTERY') {
         ctx.fillStyle = '#7c2d12'; ctx.fillRect(-10, -10, 20, 20);
         ctx.fillStyle = '#ea580c'; ctx.fillRect(2, -12, 6, 8);
@@ -81,6 +107,14 @@ const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, state: G
     else if (c.building.type === 'ASSEMBLER') {
         ctx.fillStyle = '#1e3a8a'; ctx.fillRect(-10, -10, 20, 20);
         ctx.fillStyle = '#60a5fa'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill();
+        
+        // RECIPE INDICATOR
+        if (c.building.recipe) {
+             // Small dot color based on recipe
+             ctx.fillStyle = c.building.recipe === 'WIRE' ? '#fdba74' : c.building.recipe === 'MICRO_SCHEME' ? '#4ade80' : '#bfdbfe';
+             ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI*2); ctx.fill();
+        }
+
         if (c.building.status === 'PROCESSING') {
             ctx.save(); ctx.rotate(Date.now()/500); ctx.strokeStyle = '#bfdbfe'; ctx.lineWidth = 2;
             ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.moveTo(0, -8); ctx.lineTo(0, 8); ctx.stroke();
@@ -147,9 +181,15 @@ const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, state: G
         const leftCell = getGlobalNeighbor(state, c.x + leftX, c.y + leftY);
         const rightCell = getGlobalNeighbor(state, c.x + rightX, c.y + rightY);
 
+        // Check if neighbor is ANY building, or a Conveyor pointing at us
         const isInput = (n: GridCell | undefined, requiredDir: string) => {
-            if (!n || !n.building || n.building.type !== 'CONVEYOR') return false;
-            return n.building.direction === requiredDir;
+            if (!n || !n.building) return false;
+            // If it's a conveyor, it MUST point at us
+            if (n.building.type === 'CONVEYOR') {
+                return n.building.direction === requiredDir;
+            }
+            // If it's a machine, it counts as an input source (visually)
+            return true;
         };
 
         const dirMap: any = {
@@ -218,154 +258,90 @@ const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, state: G
     ctx.restore();
 };
 
-const drawGridItems = (ctx: CanvasRenderingContext2D, c: GridCell, state: GameState) => {
-    // 1. Draw Items (ONLY if no building, or if Building is a CHEST which holds them visually, or transparent)
-    const shouldDrawFloorItems = !c.building;
+export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[], state: GameState) => {
+    grid.forEach(c => {
+        if (!c.unlocked) return;
 
-    // Draw Floor Items
-    if (shouldDrawFloorItems && c.items.length > 0) {
-        const uniqueTypes = Array.from(new Set(c.items.map(i => i.type)));
-        if (uniqueTypes.length === 1) {
-            const renderCount = Math.min(c.items.length, 3);
-            const type = uniqueTypes[0];
-            for (let i = 0; i < renderCount; i++) {
+        // 1. Draw Building
+        if (c.building) {
+            drawBuildingSprite(ctx, c, state);
+            
+            // Conveyor Item
+            if (c.building.type === 'CONVEYOR' && c.building.holding) {
                 ctx.save();
-                let offsetX = 0; let offsetY = 0;
-                if (renderCount > 1) {
-                    if (i === 0) { offsetX = 3; offsetY = 3; }      
-                    else if (i === 1 && renderCount === 3) { offsetX = -3; offsetY = 1; }
-                    else { offsetX = 0; offsetY = -2; }             
-                }
-                ctx.translate(c.x + offsetX, c.y + offsetY);
-                drawItemShape(ctx, type);
+                ctx.translate(c.x, c.y);
+                
+                // Animate along belt direction
+                const p = c.building.progress || 0;
+                const offset = (p - 0.5) * CELL_SIZE; 
+                
+                const dir = c.building.direction || 'right';
+                
+                if (dir === 'right') ctx.translate(offset, 0);
+                else if (dir === 'left') ctx.translate(-offset, 0);
+                else if (dir === 'down') ctx.translate(0, offset);
+                else if (dir === 'up') ctx.translate(0, -offset);
+                
+                ctx.scale(0.65, 0.65);
+                drawItemShape(ctx, c.building.holding.type);
                 ctx.restore();
             }
-        } else {
-            const typesToShow = uniqueTypes.slice(0, 4);
-            const scale = 0.75;
-            typesToShow.forEach((type, i) => {
-                ctx.save();
-                let offsetX = 0; let offsetY = 0;
-                const dist = 6;
-                if (typesToShow.length === 2) { if (i === 0) { offsetX = -dist; offsetY = -dist; } if (i === 1) { offsetX = dist; offsetY = dist; } }
-                else { if (i === 0) { offsetX = -dist; offsetY = -dist; } if (i === 1) { offsetX = dist; offsetY = -dist; } if (i === 2) { offsetX = -dist; offsetY = dist; } if (i === 3) { offsetX = dist; offsetY = dist; } }
-                ctx.translate(c.x + offsetX, c.y + offsetY);
-                ctx.scale(scale, scale);
-                drawItemShape(ctx, type);
-                ctx.restore();
-            });
         }
-        if (c.items.length > 1) {
+
+        // 2. Draw Floor Items (Stacks) - IMPROVED VISIBILITY
+        if (c.items.length > 0) {
             ctx.save();
-            ctx.translate(c.x + 8, c.y + 8);
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-            ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText(c.items.length.toString(), 0, 0.5);
+            ctx.translate(c.x, c.y);
+            
+            if (c.building) ctx.scale(0.5, 0.5);
+
+            // Group by Type
+            const counts: Record<string, number> = {};
+            c.items.forEach(i => counts[i.type] = (counts[i.type] || 0) + 1);
+            const types = Object.keys(counts);
+
+            if (types.length === 1) {
+                // Single Type: Draw Center + Count
+                drawItemShape(ctx, types[0] as ResourceType);
+                if (c.items.length > 1) {
+                    // Draw Pill Background for number
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                    ctx.beginPath();
+                    ctx.roundRect(0, 0, 16, 10, 4);
+                    ctx.fill();
+
+                    ctx.fillStyle = 'white';
+                    ctx.font = 'bold 10px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(c.items.length.toString(), 8, 5);
+                }
+            } else {
+                // Mixed Types: Draw 2x2 Grid (Max 4 types shown)
+                const positions = [
+                    {x: -5, y: -5}, {x: 5, y: -5},
+                    {x: -5, y: 5},  {x: 5, y: 5}
+                ];
+                
+                types.slice(0, 4).forEach((t, idx) => {
+                    ctx.save();
+                    ctx.translate(positions[idx].x, positions[idx].y);
+                    ctx.scale(0.7, 0.7);
+                    drawItemShape(ctx, t as ResourceType);
+                    
+                    // Small count for each type if > 1
+                    if (counts[t] > 1) {
+                        ctx.fillStyle = 'rgba(0,0,0,0.8)';
+                        ctx.fillRect(0,0,8,8);
+                        ctx.fillStyle = 'white';
+                        ctx.font = 'bold 8px monospace';
+                        ctx.fillText(counts[t].toString(), 4, 6);
+                    }
+                    ctx.restore();
+                });
+            }
+            
             ctx.restore();
         }
-    }
-
-    // Draw Chest Indicator (Overlay on top of chest building)
-    if (c.building && c.building.type === 'CHEST' && c.items.length > 0) {
-        ctx.save();
-        ctx.translate(c.x, c.y);
-        ctx.fillStyle = 'rgba(0,0,0,0.5)';
-        ctx.beginPath(); ctx.arc(0, 4, 3, 0, Math.PI*2); ctx.fill();
-        ctx.restore();
-    }
-
-    // Draw Conveyor Items
-    if (c.building && c.building.type === 'CONVEYOR' && c.building.holding) {
-        const dir = c.building.direction || 'right';
-        
-        let rot = 0;
-        let backX = 0, backY = 0;
-        let leftX = 0, leftY = 0;
-        let rightX = 0, rightY = 0;
-
-        if (dir === 'right') { rot = 0; backX = -CELL_SIZE; backY = 0; leftX = 0; leftY = -CELL_SIZE; rightX = 0; rightY = CELL_SIZE; } 
-        else if (dir === 'down') { rot = Math.PI/2; backX = 0; backY = -CELL_SIZE; leftX = CELL_SIZE; leftY = 0; rightX = -CELL_SIZE; rightY = 0; } 
-        else if (dir === 'left') { rot = Math.PI; backX = CELL_SIZE; backY = 0; leftX = 0; leftY = CELL_SIZE; rightX = 0; rightY = -CELL_SIZE; } 
-        else if (dir === 'up') { rot = -Math.PI/2; backX = 0; backY = CELL_SIZE; leftX = -CELL_SIZE; leftY = 0; rightX = CELL_SIZE; rightY = 0; }
-
-        const backCell = getGlobalNeighbor(state, c.x + backX, c.y + backY);
-        const leftCell = getGlobalNeighbor(state, c.x + leftX, c.y + leftY);
-        const rightCell = getGlobalNeighbor(state, c.x + rightX, c.y + rightY);
-
-        const isInput = (n: GridCell | undefined, requiredDir: string) => {
-            if (!n || !n.building || n.building.type !== 'CONVEYOR') return false;
-            return n.building.direction === requiredDir;
-        };
-
-        const dirMap: any = {
-            'right': { left: 'down', right: 'up' },
-            'down': { left: 'left', right: 'right' },
-            'left': { left: 'up', right: 'down' },
-            'up': { left: 'right', right: 'left' }
-        };
-        
-        const myMap = dirMap[dir];
-        const hasBackInput = isInput(backCell, dir); 
-        const hasLeftInput = isInput(leftCell, myMap.left);
-        const hasRightInput = isInput(rightCell, myMap.right);
-
-        let bend = 0;
-        if (!hasBackInput) {
-            if (hasLeftInput) bend = -1;
-            else if (hasRightInput) bend = 1;
-        }
-
-        ctx.save();
-        ctx.translate(c.x, c.y);
-        ctx.rotate(rot);
-
-        let t = typeof c.building.progress === 'number' ? c.building.progress : 0;
-        if (t > 1) t = 1;
-
-        let ix = 0, iy = 0, angle = 0;
-
-        if (bend === 0) {
-            ix = (t - 0.5) * 24;
-            iy = 0;
-        } 
-        else if (bend === -1) {
-            // LEFT TURN: Circular path
-            // Center (12, -12), R=12. Angle PI -> PI/2
-            // Angle = PI - (t * PI/2)
-            const theta = Math.PI - (t * Math.PI / 2);
-            ix = 12 + 12 * Math.cos(theta);
-            iy = -12 + 12 * Math.sin(theta);
-            angle = theta + Math.PI / 2; // Tangent
-        }
-        else if (bend === 1) {
-            // RIGHT TURN: Circular path
-            // Center (12, 12), R=12. Angle PI -> 3PI/2
-            // Angle = PI + (t * PI/2)
-            const theta = Math.PI + (t * Math.PI / 2);
-            ix = 12 + 12 * Math.cos(theta);
-            iy = 12 + 12 * Math.sin(theta);
-            angle = theta + Math.PI / 2; // Tangent
-        }
-
-        ctx.translate(ix, iy);
-        ctx.rotate(angle);
-        drawItemShape(ctx, c.building.holding.type);
-        ctx.restore();
-    }
-}
-
-export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[], state: GameState) => {
-    // Pass 1: Draw Buildings / Floor (Base Layer)
-    grid.forEach(c => {
-        if (!c.unlocked) return;
-        drawBuildingSprite(ctx, c, state);
-    });
-
-    // Pass 2: Draw Items (Top Layer)
-    // Ensures items are always drawn on top of buildings, preventing clipping when moving between tiles
-    grid.forEach(c => {
-        if (!c.unlocked) return;
-        drawGridItems(ctx, c, state);
     });
 };

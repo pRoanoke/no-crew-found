@@ -28,6 +28,9 @@ export const useGameEngine = () => {
     const [flags, setFlags] = useState(engine.state.flags);
     const [paused, setPaused] = useState(engine.state.paused);
     const [pauseRequested, setPauseRequested] = useState(false);
+    
+    // Stats
+    const [resourcesRefined, setResourcesRefined] = useState(0);
 
     // Events
     const [modalType, setModalType] = useState<ModalType>('NONE');
@@ -46,6 +49,7 @@ export const useGameEngine = () => {
             setBufferStackLevel(engine.state.bufferStackLevel);
             setFlags({...engine.state.flags});
             setPaused(engine.state.paused);
+            setResourcesRefined(engine.state.resourcesRefined || 0);
         };
         syncState();
 
@@ -77,6 +81,7 @@ export const useGameEngine = () => {
             // Deep check flags to avoid unnecessary re-renders? 
             // For now, spread is cheap enough for these specific flags
             setFlags({...engine.state.flags}); 
+            setResourcesRefined(engine.state.resourcesRefined || 0);
             
             // Code might change internally via upgrades or resets
             if (engine.state.manipulatorCode !== manipulatorCode) {
@@ -100,7 +105,8 @@ export const useGameEngine = () => {
             bufferStackLevel,
             flags,
             paused,
-            pauseRequested
+            pauseRequested,
+            resourcesRefined
         },
         ui: {
             modalType,

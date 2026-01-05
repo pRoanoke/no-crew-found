@@ -8,7 +8,7 @@ import { CANVAS_WIDTH, CANVAS_HEIGHT, BUFFER_START_X, BUFFER_START_Y, CELL_SIZE 
 import GameCanvas from './GameCanvas';
 import { CodeEditor } from './CodeEditor/index';
 import Console from './Console';
-import HUD from './HUD';
+import HUD, { StoryTask } from './HUD';
 import TutorialManager from './TutorialManager';
 
 // Define the subset of state provided by useGameEngine
@@ -24,12 +24,17 @@ interface UIState {
     flags: GameState['flags'];
     paused: boolean;
     pauseRequested: boolean;
+    resourcesRefined?: number; 
+    
+    // Grids needed for task checking
+    // NOTE: GameEngine state exposes these directly via engine.state, but if we need reactivity we might need to expose them in useGameEngine. 
+    // For now we use engine.state direct access for checks since they are heavy to clone every frame.
 }
 
 interface GameInterfaceProps {
     engine: GameEngine;
     state: UIState;
-    actions: any; // State setters
+    actions: any; 
     onOpenModal: (type: ModalType) => void;
     onSelectStorage: (type: any, index: number) => void;
     onSelectBot: (id: string | null) => void;
@@ -44,7 +49,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
     onOpenModal, 
     onSelectStorage, 
     onSelectBot,
-    selectedBotId,
+    selectedBotId, 
     onEditorReady
 }) => {
     // --- LAYOUT STATE ---
@@ -162,25 +167,78 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
     }, [isResizing]);
 
     // --- TASK LOGIC ---
-    let currentTaskText = "Scanning...";
+    const tasks: StoryTask[] = [];
     let isTaskComplete = false;
     
-    // (Logic moved from App.tsx)
     if (state.flags.tutorialComplete && !state.flags.generatorInspected) {
-        currentTaskText = "Inspect Red Flashing Light (Engine Room)";
+        tasks.push({ id: 'inspect', text: "Inspect Red Flashing Light (Engine Room)", complete: false });
     } else if (state.flags.generatorInspected && !state.flags.carboniteHarvested) {
-        currentTaskText = "Fix manipulator code to find and grab carbonite from the space junk flying around";
+        tasks.push({ id: 'fix-code', text: "Fix manipulator code to find and grab carbonite", complete: false });
     } else if (state.flags.carboniteHarvested && !state.flags.carboniteDelivered) {
-        // Phase 3a: Harvested, needs first manual drop
-        isTaskComplete = false;
-        currentTaskText = "Deliver Carbonite to Engine (Use 'Interact' to pick up, move to Engine, 'Drop')";
-    } else if (state.flags.carboniteDelivered) {
-        // Phase 3b: First drop done. Now we need volume/automation.
-        // Triggers once the first piece of fuel hits the engine manually.
-        isTaskComplete = state.flags.storageUnlocked;
-        currentTaskText = "Need to fuel engine consistently to support high drift speed. Sealed sections will be opened after > 50% of fuel capacity.";
+        tasks.push({ id: 'manual-drop', text: "Deliver Carbonite to Engine (Manual Control)", complete: false });
+    } else if (state.flags.carboniteDelivered && !state.flags.storageUnlocked) {
+        tasks.push({ id: 'refuel', text: "Refuel Engine to 50% Capacity", complete: false });
+    } else if (state.flags.storageUnlocked && !state.flags.manuscriptFound) {
+        tasks.push({ id: 'find-cache', text: "Locate 'Secure Cache' in Quarters (Top Left)", complete: false });
+    } else if (state.flags.manuscriptFound) {
+        // INDUSTRIALIZATION PHASE
+        
+        // 1. Check if Smeltery Built
+        const hasSmeltery = 
+            engine.state.storageGrid.some(c => c.building?.type === 'SMELTERY') ||
+            engine.state.quartersGrid.some(c => c.building?.type === 'SMELTERY') ||
+            engine.state.labGrid.some(c => c.building?.type === 'SMELTERY') ||
+            engine.state.miningGrid.some(c => c.building?.type === 'SMELTERY');
+
+        tasks.push({ 
+            id: 'build-smelter', 
+            text: "Construct a SMELTERY (Needs 5 IRON, 2 CARBONITE)", 
+            complete: hasSmeltery 
+        });
+
+        // 2. Check Refined Count (Phase 1: Iron)
+        const refined = state.resourcesRefined || 0;
+        const ironTarget = 5;
+        const isIronRefinedComplete = refined >= ironTarget;
+        
+        tasks.push({ 
+            id: 'refine-iron', 
+            text: `Refine IRON INGOTS (${Math.min(refined, ironTarget)}/${ironTarget})`, 
+            complete: isIronRefinedComplete 
+        });
+
+        // 3. Check Gear Fabrication (Phase 2: Gears)
+        // Trigger only if Smeltery exists and Iron complete
+        if (hasSmeltery && isIronRefinedComplete) {
+            const hasAssembler = 
+                engine.state.storageGrid.some(c => c.building?.type === 'ASSEMBLER') ||
+                engine.state.quartersGrid.some(c => c.building?.type === 'ASSEMBLER') ||
+                engine.state.labGrid.some(c => c.building?.type === 'ASSEMBLER') ||
+                engine.state.miningGrid.some(c => c.building?.type === 'ASSEMBLER');
+
+            tasks.push({
+                id: 'build-assembler',
+                text: "Construct an ASSEMBLER (Needs 5 IRON INGOTS)",
+                complete: hasAssembler
+            });
+
+            const gearTarget = 10; // Total refined count (5 iron + 5 gears)
+            const isGearComplete = refined >= gearTarget;
+            const gearsMade = Math.max(0, refined - ironTarget);
+            
+            tasks.push({
+                id: 'fabricate-gears',
+                text: `Fabricate GEARS (${gearsMade}/${gearTarget - ironTarget})`,
+                complete: isGearComplete
+            });
+
+            if (hasAssembler && isGearComplete) {
+                isTaskComplete = true;
+                tasks.push({ id: 'done', text: "Logistics systems operational.", complete: true });
+            }
+        }
     } else {
-        currentTaskText = "Complete Boot Sequence";
+        tasks.push({ id: 'boot', text: "Complete Boot Sequence", complete: false });
     }
 
     // --- HANDLERS ---
@@ -245,7 +303,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                         paused={state.paused}
                         pauseRequested={state.pauseRequested}
                         togglePause={togglePause}
-                        currentTaskText={currentTaskText}
+                        tasks={tasks} // Pass list
                         isTaskComplete={isTaskComplete}
                     />
                 </div>
@@ -301,7 +359,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                                 onToggleBotActive={(id) => { engine.toggleBotActive(id); actions.setBots([...engine.state.bots]); }}
                                 onToggleBotLoop={(id, loop) => { engine.setBotLoop(id, loop); actions.setBots([...engine.state.bots]); }}
                                 onTriggerBot={(id) => { engine.triggerBotExecution(id); actions.setBots([...engine.state.bots]); }}
-                                onRunSelectedBot={(id, c) => engine.runBotWithOverrides(id, c)}
+                                onRunSelectedBot={(id, c, offset) => engine.runBotWithOverrides(id, c, offset)}
                                 onForceHaltBot={(id) => { engine.hardStopBot(id); actions.setBots([...engine.state.bots]); }}
                                 onOpenAcademy={() => window.dispatchEvent(new CustomEvent('open-docs', { detail: { category: state.flags.showTutorialBasics ? 'ACADEMY' : undefined } }))}
                                 showTutorialBasics={state.flags.showTutorialBasics}

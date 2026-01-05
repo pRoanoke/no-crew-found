@@ -30,7 +30,7 @@ export const BUILDINGS: Record<string, BuildingConfig> = {
     CONVEYOR: {
         id: 'CONVEYOR',
         name: 'Conveyor',
-        cost: { [ResourceType.IRON]: 1 },
+        cost: { [ResourceType.IRON_INGOT]: 1 },
         desc: "Transports items between tiles.",
         icon: "⟳",
         color: "text-slate-300"

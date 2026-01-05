@@ -26,7 +26,7 @@ interface CodeEditorProps {
   onToggleBotActive: (id: string) => void;
   onToggleBotLoop: (id: string, loop: boolean) => void;
   onTriggerBot: (id: string) => void;
-  onRunSelectedBot: (id: string, code: string) => void;
+  onRunSelectedBot: (id: string, code: string, lineOffset: number) => void;
   onForceHaltBot?: (id: string) => void; // New prop
   onOpenAcademy: () => void;
   credits: number;
@@ -162,6 +162,17 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       return libs;
   }, [activeTab, globalCode]);
 
+  // ANALYZE GLOBAL CODE FOR CUSTOM ASYNC FUNCTIONS
+  const customAsyncKeywords = useMemo(() => {
+      const regex = /async\s+function\s+([a-zA-Z0-9_$]+)|const\s+([a-zA-Z0-9_$]+)\s*=\s*async/g;
+      const matches = [];
+      let match;
+      while ((match = regex.exec(globalCode)) !== null) {
+          matches.push(match[1] || match[2]);
+      }
+      return matches;
+  }, [globalCode]);
+
   useEffect(() => {
       const handler = (e: any) => {
           if (e.detail.botId === activeTab) setExecutionLine(e.detail.line);
@@ -222,8 +233,19 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   const handleRun = () => {
       // Allow saving even with errors, but block execution if critical
       if (selectedText) {
-          if (!isManipulator && !isGlobal && !hasErrors) onRunSelectedBot(activeTab, selectedText);
-          else handleSave();
+          if (!isManipulator && !isGlobal && !hasErrors) {
+              // Calculate start line of selection for execution offset
+              let offset = 0;
+              if (editorRef.current) {
+                  const selection = editorRef.current.getSelection();
+                  if (selection) {
+                      offset = selection.startLineNumber - 1; // 0-based offset
+                  }
+              }
+              onRunSelectedBot(activeTab, selectedText, offset);
+          } else {
+              handleSave();
+          }
           return;
       }
       if (isManipulator || isGlobal) {
@@ -300,6 +322,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                 editorPath={editorPath}
                 typeDefinitions={typeDefinitions}
                 executionLine={executionLine}
+                customAsyncKeywords={customAsyncKeywords}
                 onChange={handleEditorChange}
                 onSelectionChange={setSelectedText}
                 onValidate={(isError) => {

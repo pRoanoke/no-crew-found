@@ -375,7 +375,7 @@ export class GameEngine {
       } else if (buildingType === 'ASSEMBLER') {
           if (checkCost(BUILDING_COSTS.ASSEMBLER)) {
               consumeCost(BUILDING_COSTS.ASSEMBLER);
-              cell.building = { type: 'ASSEMBLER', status: 'IDLE', inventory: [], output: [], progress: 0 };
+              cell.building = { type: 'ASSEMBLER', status: 'IDLE', inventory: [], output: [], progress: 0, recipe: undefined };
               this.log('Construction', 'Assembler Built', 'system');
               this.saveGame();
           }
@@ -431,20 +431,44 @@ export class GameEngine {
           this.saveGame();
       }
   }
+  
+  public setBuildingRecipe(gridType: string, index: number, recipeId: string) {
+      let grid = this.state.storageGrid;
+      if (gridType === 'quarters') grid = this.state.quartersGrid;
+      if (gridType === 'lab') grid = this.state.labGrid;
+      if (gridType === 'mining') grid = this.state.miningGrid;
+      if (gridType === 'hallway') grid = this.state.hallwayGrid;
+      
+      const cell = grid[index];
+      if (cell && cell.building && cell.building.type === 'ASSEMBLER') {
+          cell.building.recipe = recipeId;
+          this.log('System', `Assembler recipe set to ${recipeId}`, 'info');
+          this.saveGame();
+      }
+  }
 
-  public triggerBotExecution(id: string, code?: string) {
+  public triggerBotExecution(id: string, code?: string, lineOffset?: number) {
       const bot = this.state.bots.find(b => b.id === id);
       if(bot) {
-          if(code) { 
+          if(code && lineOffset !== undefined) {
+              // Run Selection Mode: Use override code, DO NOT persist to storage
+              bot.overrideCode = code;
+          } else if(code) { 
+              // Full Update Mode: Persist
               bot.code = code; 
-              // Sync draft to code to ensure consistency
               bot.draftCode = code; 
+              bot.overrideCode = undefined;
+          } else {
+              // Normal Run Mode
+              bot.overrideCode = undefined;
           }
+          
           bot.active = true;
           bot.triggerOnce = true;
           bot.crashed = false;
           bot.runId++;
           bot.isRunning = false;
+          bot.executionLineOffset = lineOffset || 0; // Store the offset
       }
   }
 
@@ -456,6 +480,7 @@ export class GameEngine {
           bot.loop = false;   // Stop loop
           bot.rollbackActive = false;
           bot.runId++; // Invalidates ANY waiting promises in APIFactory
+          bot.overrideCode = undefined; // Clear any temp code
           
           // Clear the pending queue so no NEW actions start
           // We reject them so they don't hang
@@ -490,6 +515,8 @@ export class GameEngine {
           bot.actionQueue = []; 
           bot.currentAction = null; 
           bot.runId++; 
+          bot.executionLineOffset = 0; // Reset offset on full update
+          bot.overrideCode = undefined;
           this.saveGame(); 
       }
   }
@@ -529,7 +556,13 @@ export class GameEngine {
       if(bot) { 
           bot.active = !bot.active; 
           bot.actionQueue = []; 
-          if(bot.active) { bot.crashed = false; bot.runId++; bot.currentAction = null; }
+          if(bot.active) { 
+              bot.crashed = false; 
+              bot.runId++; 
+              bot.currentAction = null; 
+              bot.executionLineOffset = 0; 
+              bot.overrideCode = undefined; // Reset override on manual toggle
+          }
           this.saveGame();
       }
   }
@@ -621,12 +654,23 @@ export class GameEngine {
           // 1. Spawn Unit-Beta (Same as RoomSystem unlock logic)
           const miningSpawn = this.state.miningGrid[5];
           if (miningSpawn && !this.state.bots.some(b => b.id === 'bot-beta')) {
+                const UNIT_BETA_CODE = `
+await findAndGrab(bot, [{ type: ItemType.CARBONITE, count: 2 }])
+await bot.drop();
+
+await findAndGrab(bot, [{ type: ItemType.IRON, count: 5 }])
+await bot.drop();
+await bot.build(BuildingType.SMELTERY)
+await findAndGrab(bot, [{ type: ItemType.COPPER, count: 5 }])
+await bot.drop();
+                `.trim();
+
                 const newBot: Bot = { 
                     id: `bot-beta`, name: `Unit-Beta`, color: '#3b82f6', 
                     pos: { x: miningSpawn.x, y: miningSpawn.y }, 
                     targetPos: null, currentVelocity: { x: 0, y: 0 }, actionQueue: [], currentAction: null, 
                     holding: [], speed: 2.0, efficiency: 1, active: false, loop: false, triggerOnce: false, 
-                    code: DEFAULT_BOT_CODE_RECRUIT, draftCode: DEFAULT_BOT_CODE_RECRUIT, logs: [], lastExecutionTime: 0, crashed: false, 
+                    code: UNIT_BETA_CODE, draftCode: UNIT_BETA_CODE, logs: [], lastExecutionTime: 0, crashed: false, 
                     carryLevel: 0, failureCount: 0, runId: 0, isRunning: false,
                     rollback: false, rollbackActive: false, moveHistory: []
                 };
@@ -677,7 +721,7 @@ export class GameEngine {
       if (this.toastCallback) this.toastCallback({ id: Math.random().toString(), title, message, type, timestamp: Date.now() });
   }
 
-  public runBotWithOverrides(id: string, code: string) { this.triggerBotExecution(id, code); }
+  public runBotWithOverrides(id: string, code: string, lineOffset?: number) { this.triggerBotExecution(id, code, lineOffset); }
 
   // --- CALIBRATION ---
   private calibrateStack() {
@@ -719,6 +763,11 @@ export class GameEngine {
   }
 
   private emitLineChange(id: string, line: number) {
-      if (line >= 0) window.dispatchEvent(new CustomEvent('bot-line-change', { detail: { botId: id, line } }));
+      if (line >= 0) {
+          const bot = this.state.bots.find(b => b.id === id);
+          // Apply execution offset if present (e.g. from running selection)
+          const finalLine = line + (bot?.executionLineOffset || 0);
+          window.dispatchEvent(new CustomEvent('bot-line-change', { detail: { botId: id, line: finalLine } }));
+      }
   }
 }

@@ -2,7 +2,7 @@
 import { GameState, Bot, BotAction, ResourceType, ModalType } from '../../types';
 import { 
     CELL_SIZE, BASE_BOT_CAPACITY, BOT_CAPACITY_INC, BASE_STACK_LIMIT, STACK_LIMIT_INC,
-    BASE_BUFFER_STACK, BUFFER_STACK_INC, BUILDING_COSTS
+    BASE_BUFFER_STACK, BUFFER_STACK_INC, BUILDING_COSTS, ASSEMBLER_RECIPES
 } from '../../constants';
 import { WorldHelper } from './WorldHelper';
 import { CodeExecutor } from '../CodeExecutor';
@@ -139,6 +139,7 @@ export class BotSystem {
                             bot.errorMessage = error;
                             bot.isRunning = false;
                             bot.active = false;
+                            bot.overrideCode = undefined; // Clear override
                             
                             // Log Critical Error
                             callbacks.log(bot.name, `CRITICAL: ${error}`, 'error');
@@ -171,6 +172,7 @@ export class BotSystem {
                         }
                     ).then(() => {
                         bot.isRunning = false;
+                        bot.overrideCode = undefined; // Clear override on success/finish
                         // Update lastExecutionTime again on completion to ensure throttle applies to duration + gap
                         bot.lastExecutionTime = Date.now();
 
@@ -264,8 +266,8 @@ export class BotSystem {
             const cellInfo = WorldHelper.getCellAt(state, bot.pos.x, bot.pos.y);
             const cap = BASE_BOT_CAPACITY + (bot.carryLevel || 0) * BOT_CAPACITY_INC;
             
-            // BUILDING OUTPUT LOGIC
-            if (cellInfo && cellInfo.cell.building && cellInfo.cell.building.output.length > 0) {
+            // BUILDING OUTPUT LOGIC (Machines/Chests)
+            if (cellInfo && cellInfo.cell.building && cellInfo.cell.building.type !== 'CONVEYOR' && cellInfo.cell.building.output.length > 0) {
                 if (bot.holding.length >= cap) {
                     action.reject?.("Inventory full");
                 } else {
@@ -278,21 +280,33 @@ export class BotSystem {
                 return; // Early exit
             }
 
-            if (!cellInfo || cellInfo.cell.items.length === 0) {
+            // FLOOR ITEMS & CONVEYOR BELT ITEMS
+            // Logic: Priority to floor items. If floor empty, check belt.
+            let targetSource: 'FLOOR' | 'BELT' | 'NONE' = 'NONE';
+            
+            if (cellInfo && cellInfo.cell.items.length > 0) {
+                targetSource = 'FLOOR';
+            } else if (cellInfo && cellInfo.cell.building && cellInfo.cell.building.type === 'CONVEYOR' && cellInfo.cell.building.holding) {
+                targetSource = 'BELT';
+            }
+
+            if (targetSource === 'NONE') {
                 action.reject?.("Nothing to take");
             } else {
-                // SPECIAL CHEST HANDLING
-                const chestIndex = cellInfo.cell.items.findIndex(i => i.type === ResourceType.CHEST);
-                if (chestIndex !== -1) {
-                    cellInfo.cell.items.splice(chestIndex, 1);
-                    state.flags.manuscriptFound = true;
-                    cb.triggerModal('MANUSCRIPT_DISCOVERY');
-                    cb.log(bot.name, 'Encrypted Cache Retrieved', 'system');
-                    cb.save();
-                    action.resolve?.();
-                    bot.currentAction = null;
-                    bot.currentLine = undefined;
-                    return; 
+                // SPECIAL CHEST HANDLING (Floor only)
+                if (targetSource === 'FLOOR') {
+                    const chestIndex = cellInfo!.cell.items.findIndex(i => i.type === ResourceType.CHEST);
+                    if (chestIndex !== -1) {
+                        cellInfo!.cell.items.splice(chestIndex, 1);
+                        state.flags.manuscriptFound = true;
+                        cb.triggerModal('MANUSCRIPT_DISCOVERY');
+                        cb.log(bot.name, 'Encrypted Cache Retrieved', 'system');
+                        cb.save();
+                        action.resolve?.();
+                        bot.currentAction = null;
+                        bot.currentLine = undefined;
+                        return; 
+                    }
                 }
                 
                 // Standard TAKE logic
@@ -300,38 +314,54 @@ export class BotSystem {
                     action.reject?.("Inventory full");
                 } else {
                     if (action.type === 'TAKE_ONE') {
-                        let targetIndex = -1;
-                        
-                        // ID-BASED TARGETING (Priority)
-                        if (action.payload && typeof action.payload === 'object' && action.payload.id) {
-                            // Find precise item ID
-                            targetIndex = cellInfo.cell.items.findIndex((i: any) => i.id === action.payload.id);
-                        } 
-                        // FALLBACKS
-                        else if (typeof action.payload === 'number') {
-                            targetIndex = action.payload;
-                        } else {
-                            targetIndex = cellInfo.cell.items.length - 1; // Default top
-                        }
-
-                        if (targetIndex >= 0 && targetIndex < cellInfo.cell.items.length) {
-                            const [item] = cellInfo.cell.items.splice(targetIndex, 1);
+                        // TAKE ONE ITEM
+                        if (targetSource === 'BELT') {
+                            // Take from belt
+                            const item = cellInfo!.cell.building!.holding;
+                            cellInfo!.cell.building!.holding = null;
                             if (item) bot.holding.push(item);
                             action.resolve?.();
                         } else {
+                            // Take from floor
+                            let targetIndex = -1;
+                            // ID-BASED TARGETING
                             if (action.payload && typeof action.payload === 'object' && action.payload.id) {
-                                action.reject?.("Item not found (ID missing on tile)");
+                                targetIndex = cellInfo!.cell.items.findIndex((i: any) => i.id === action.payload.id);
+                            } 
+                            // INDEX
+                            else if (typeof action.payload === 'number') {
+                                targetIndex = action.payload;
                             } else {
-                                action.reject?.("Nothing to take");
+                                targetIndex = cellInfo!.cell.items.length - 1; // Default top
+                            }
+
+                            if (targetIndex >= 0 && targetIndex < cellInfo!.cell.items.length) {
+                                const [item] = cellInfo!.cell.items.splice(targetIndex, 1);
+                                if (item) bot.holding.push(item);
+                                action.resolve?.();
+                            } else {
+                                action.reject?.("Item not found on tile");
                             }
                         }
                     } else {
-                        // TAKE ALL
-                        const count = cap - bot.holding.length;
-                        for(let i=0; i<count; i++) {
-                            if (cellInfo.cell.items.length > 0 && bot.holding.length < cap) {
-                                const item = cellInfo.cell.items.pop();
-                                if(item) bot.holding.push(item);
+                        // TAKE ALL (Loop)
+                        // Note: Belt only holds 1 item max
+                        let capacityLeft = cap - bot.holding.length;
+                        
+                        if (targetSource === 'BELT' && capacityLeft > 0) {
+                             const item = cellInfo!.cell.building!.holding;
+                             cellInfo!.cell.building!.holding = null;
+                             if(item) {
+                                 bot.holding.push(item);
+                                 capacityLeft--;
+                             }
+                        } else if (targetSource === 'FLOOR') {
+                            while(capacityLeft > 0 && cellInfo!.cell.items.length > 0) {
+                                const item = cellInfo!.cell.items.pop();
+                                if(item) {
+                                    bot.holding.push(item);
+                                    capacityLeft--;
+                                }
                             }
                         }
                         action.resolve?.();
@@ -351,6 +381,50 @@ export class BotSystem {
                 } else if (cellInfo.cell.items.length >= limit && cellInfo.type !== 'engine') {
                     action.reject?.("Floor full");
                 } else {
+                    
+                    // --- BUILDING VALIDATION ---
+                    // Prevent dropping invalid recipes into machines
+                    let validationError: string | null = null;
+                    if (cellInfo.cell.building) {
+                        const bType = cellInfo.cell.building.type;
+                        
+                        // Determine which items are being dropped to validate them specifically
+                        const itemsToDrop = action.type === 'DROP_ONE' 
+                            ? [bot.holding[bot.holding.length - 1]] 
+                            : bot.holding;
+
+                        if (bType === 'SMELTERY') {
+                            // Accepts IRON or COPPER only. Rejects CARBONITE.
+                            const invalid = itemsToDrop.some(i => i && i.type !== ResourceType.IRON && i.type !== ResourceType.COPPER);
+                            if (invalid) validationError = "Smeltery only accepts Iron/Copper Ore";
+                        } else if (bType === 'ASSEMBLER') {
+                            // Check Selected Recipe
+                            const recipeId = cellInfo.cell.building.recipe;
+                            if (!recipeId) {
+                                validationError = "Assembler has no recipe selected";
+                            } else {
+                                const recipe = ASSEMBLER_RECIPES[recipeId];
+                                if (recipe) {
+                                    // Verify item is an ingredient
+                                    const allowedInputs = Object.keys(recipe.inputs);
+                                    const invalid = itemsToDrop.some(i => i && !allowedInputs.includes(i.type));
+                                    if (invalid) validationError = `Assembler (Recipe: ${recipe.name}) rejects this item`;
+                                }
+                            }
+                        } else if (bType === 'LAB') {
+                            const invalid = itemsToDrop.some(i => i && i.type !== ResourceType.COPPER);
+                            if (invalid) validationError = "Lab currently only accepts COPPER";
+                        }
+                    }
+
+                    if (validationError) {
+                        action.reject?.(validationError);
+                        bot.currentAction = null;
+                        bot.currentLine = undefined;
+                        return;
+                    }
+                    // ---------------------------
+
                     const count = action.type === 'DROP_ONE' ? 1 : bot.holding.length;
                     let carboniteDropped = false;
 
@@ -437,7 +511,7 @@ export class BotSystem {
                         } else if (buildingType === 'SMELTERY') {
                              cellInfo.cell.building = { type: 'SMELTERY', status: 'IDLE', inventory: [], output: [], progress: 0 };
                         } else if (buildingType === 'ASSEMBLER') {
-                             cellInfo.cell.building = { type: 'ASSEMBLER', status: 'IDLE', inventory: [], output: [], progress: 0 };
+                             cellInfo.cell.building = { type: 'ASSEMBLER', status: 'IDLE', inventory: [], output: [], progress: 0, recipe: undefined };
                         } else if (buildingType === 'CHEST') {
                              cellInfo.cell.building = { type: 'CHEST', status: 'IDLE', inventory: [], output: [], progress: 0 };
                         } else if (buildingType === 'LAB') {

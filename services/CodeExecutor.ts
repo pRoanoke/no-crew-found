@@ -76,7 +76,8 @@ export class CodeExecutor {
     const start = performance.now();
     
     try {
-      let codeToRun = bot.code;
+      // Prioritize override code (Run Selection) over persisted code
+      let codeToRun = bot.overrideCode || bot.code;
 
       // STANDARD FORMATTING for Stack Traces
       const fnBody = `"use strict";\n${globalCode}\n${codeToRun}`;

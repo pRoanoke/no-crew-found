@@ -12,7 +12,12 @@ export class ManipulatorSystem {
 
         // Physics / Animation
         if (man.cooldown > 0) {
-            const speedMod = state.fuel > 0 ? 1.5 : 0.5;
+            // Dynamic Speed based on Fuel Ratio
+            // Base: 0.5 (Slow)
+            // Max Bonus: +2.5 (Total 3.0) at full fuel
+            const fuelRatio = state.maxFuel > 0 ? state.fuel / state.maxFuel : 0;
+            const speedMod = 0.5 + (fuelRatio * 2.5);
+            
             man.cooldown -= speedMod;
             if (man.cooldown <= 0) man.cooldown = 0;
 

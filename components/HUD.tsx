@@ -2,6 +2,12 @@
 import React from 'react';
 import { MAX_FUEL_CAPACITY } from '../constants';
 
+export interface StoryTask {
+    id: string;
+    text: string;
+    complete: boolean;
+}
+
 interface HUDProps {
     credits: number;
     fuel: number;
@@ -10,7 +16,7 @@ interface HUDProps {
     paused: boolean;
     pauseRequested: boolean;
     togglePause: () => void;
-    currentTaskText: string;
+    tasks: StoryTask[]; // Updated prop
     isTaskComplete: boolean;
 }
 
@@ -22,7 +28,7 @@ const HUD: React.FC<HUDProps> = ({
     paused, 
     pauseRequested, 
     togglePause,
-    currentTaskText,
+    tasks,
     isTaskComplete
 }) => {
     
@@ -101,14 +107,23 @@ const HUD: React.FC<HUDProps> = ({
                     <div className="border-t border-slate-700">
                         <div className="flex border-b border-slate-800">
                             <div className="flex-1 py-1 text-[0.625rem] font-bold bg-slate-800 text-yellow-500 text-center select-none tracking-widest">
-                                CURRENT TASK
+                                CURRENT OBJECTIVES
                             </div>
                         </div>
-                        <div className="p-3 bg-black/20">
-                            <p className={`text-[0.6875rem] font-mono leading-tight ${isTaskComplete ? 'text-emerald-400' : 'text-slate-300'}`}>
-                                {isTaskComplete ? '✔ ' : '☐ '}
-                                {currentTaskText}
-                            </p>
+                        <div className="p-3 bg-black/20 space-y-2">
+                            {tasks.map((task) => (
+                                <div key={task.id} className="flex gap-2 items-start">
+                                    <span className={`text-[10px] mt-0.5 ${task.complete ? 'text-emerald-500' : 'text-slate-600'}`}>
+                                        {task.complete ? '☑' : '☐'}
+                                    </span>
+                                    <p className={`text-[0.625rem] font-mono leading-tight ${task.complete ? 'text-emerald-400 line-through opacity-60' : 'text-slate-300'}`}>
+                                        {task.text}
+                                    </p>
+                                </div>
+                            ))}
+                            {tasks.length === 0 && (
+                                <p className="text-[0.625rem] text-slate-500 italic text-center">No active objectives</p>
+                            )}
                         </div>
                     </div>
 

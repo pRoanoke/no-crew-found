@@ -13,6 +13,7 @@ import BotInspectorModal from './modals/BotInspectorModal';
 import StoryModal from './modals/StoryModal';
 import ManuscriptModal from './modals/ManuscriptModal';
 import SmelterModal from './modals/SmelterModal';
+import AssemblerModal from './modals/AssemblerModal';
 import ConveyorModal from './modals/ConveyorModal';
 
 interface GameModalsProps {
@@ -100,8 +101,27 @@ const GameModals: React.FC<GameModalsProps> = ({
                   );
               }
               
-              if (building && (building.type === 'SMELTERY' || building.type === 'ASSEMBLER')) {
-                  return <SmelterModal building={building} onClose={onClose} onDemolish={demolishHandler} />;
+              if (building && building.type === 'SMELTERY') {
+                  return (
+                      <SmelterModal 
+                          building={building} 
+                          onClose={onClose} 
+                          onDemolish={demolishHandler} 
+                          onSave={() => engine.saveGame()}
+                      />
+                  );
+              }
+
+              if (building && building.type === 'ASSEMBLER') {
+                  return (
+                      <AssemblerModal 
+                          building={building} 
+                          onClose={onClose} 
+                          onDemolish={demolishHandler} 
+                          onSetRecipe={(recipeId) => engine.setBuildingRecipe(selectedGridType || 'storage', selectedStorageIndex, recipeId)}
+                          onSave={() => engine.saveGame()}
+                      />
+                  );
               }
           }
 

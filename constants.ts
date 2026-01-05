@@ -86,7 +86,10 @@ export const RESOURCE_COLORS: Record<ResourceType, string> = {
   [ResourceType.CARBONITE]: '#262626', // Neutral 800 (Dark Carbon)
   [ResourceType.CHEST]: '#a16207', // Yellow 700 (Wood/Goldish)
   [ResourceType.IRON_INGOT]: '#cbd5e1', // Slate 300 (Refined)
+  [ResourceType.COPPER_INGOT]: '#f97316', // Orange 500 (Refined Copper)
   [ResourceType.GEAR]: '#60a5fa', // Blue 400 (Tech)
+  [ResourceType.WIRE]: '#fdba74', // Orange 300
+  [ResourceType.MICRO_SCHEME]: '#4ade80', // Green 400
 };
 
 export const RESOURCE_VALUES: Record<ResourceType, number> = {
@@ -97,8 +100,11 @@ export const RESOURCE_VALUES: Record<ResourceType, number> = {
   [ResourceType.COPPER]: 15,
   [ResourceType.CARBONITE]: 3, // Cheap fuel
   [ResourceType.CHEST]: 0, // No monetary value, story item
-  [ResourceType.IRON_INGOT]: 25, // Value add
-  [ResourceType.GEAR]: 75, // High Value
+  [ResourceType.IRON_INGOT]: 25, 
+  [ResourceType.COPPER_INGOT]: 30,
+  [ResourceType.GEAR]: 75,
+  [ResourceType.WIRE]: 15,
+  [ResourceType.MICRO_SCHEME]: 200,
 };
 
 export const RESOURCE_FUEL_VALUES: Record<ResourceType, number> = {
@@ -110,7 +116,39 @@ export const RESOURCE_FUEL_VALUES: Record<ResourceType, number> = {
   [ResourceType.COPPER]: 5,
   [ResourceType.CHEST]: 0,
   [ResourceType.IRON_INGOT]: 0,
+  [ResourceType.COPPER_INGOT]: 0,
   [ResourceType.GEAR]: 0,
+  [ResourceType.WIRE]: 0,
+  [ResourceType.MICRO_SCHEME]: 0,
+};
+
+// RECIPES
+export interface Recipe {
+    id: string;
+    name: string;
+    inputs: Partial<Record<ResourceType, number>>;
+    outputs: Partial<Record<ResourceType, number>>;
+}
+
+export const ASSEMBLER_RECIPES: Record<string, Recipe> = {
+    'GEAR': {
+        id: 'GEAR',
+        name: 'Iron Gear',
+        inputs: { [ResourceType.IRON_INGOT]: 1 },
+        outputs: { [ResourceType.GEAR]: 1 }
+    },
+    'WIRE': {
+        id: 'WIRE',
+        name: 'Copper Wire',
+        inputs: { [ResourceType.COPPER_INGOT]: 1 },
+        outputs: { [ResourceType.WIRE]: 5 }
+    },
+    'MICRO_SCHEME': {
+        id: 'MICRO_SCHEME',
+        name: 'Micro Scheme',
+        inputs: { [ResourceType.WIRE]: 2, [ResourceType.IRON_INGOT]: 1 },
+        outputs: { [ResourceType.MICRO_SCHEME]: 1 }
+    }
 };
 
 // Upgrades
