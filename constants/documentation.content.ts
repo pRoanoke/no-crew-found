@@ -200,6 +200,7 @@ const gridY = Math.floor(bot.y / TILE_SIZE);`
     { title: "drop", signature: "drop(): Promise<void>", desc: "Drops ALL items to current tile.", isAsync: true, example: `await bot.drop();` },
     { title: "takeOne", signature: "takeOne(item?): Promise<void>", desc: "Takes a single item (or specific item stack) from tile.", isAsync: true, example: `await bot.takeOne();` },
     { title: "dropOne", signature: "dropOne(): Promise<void>", desc: "Drops a single item.", isAsync: true, example: `await bot.dropOne();` },
+    { title: "pick", signature: "pick(type: ItemType, count?: number): Promise<void>", desc: "Selectively picks up items of a specific type from the current tile.", isAsync: true, example: `await bot.pick(ItemType.IRON, 5); // Pick 5 Iron` },
     { title: "wait", signature: "wait(ms: number): Promise<void>", desc: "Pauses bot execution for a specified duration in milliseconds.", isAsync: true, example: `await bot.wait(1000); // Wait 1 second` },
     { title: "waitFor", signature: "waitFor(condition: () => boolean): Promise<void>", desc: "Pauses execution until the condition function returns true. Checks every 50ms.", isAsync: true, example: `await bot.waitFor(() => bot.carry < bot.capacity);` }
   ],
@@ -208,7 +209,7 @@ const gridY = Math.floor(bot.y / TILE_SIZE);`
     { 
         title: "build", 
         signature: "build(type: BuildingType, options?): Promise<void>", 
-        desc: "Constructs a building on the current tile. The required resources MUST be present on the floor of the tile. The tile must be empty of other buildings.", 
+        desc: "Constructs a building on the current tile. The required resources MUST be present on the floor of the tile. The tile must be empty of other buildings.\n\nLike all physical actions, you MUST use `await`.", 
         isAsync: true, 
         example: `// Build a conveyor facing right
 await bot.build('CONVEYOR', { direction: 'right' });
@@ -321,7 +322,7 @@ export const resolveDocsCategory = (keyword: string): string | null => {
     
     // Check main sections
     const sections: Record<string, string[]> = {
-        'ACTIONS': ['move', 'take', 'drop', 'takeOne', 'dropOne', 'wait', 'waitFor'],
+        'ACTIONS': ['move', 'take', 'drop', 'takeOne', 'dropOne', 'pick', 'wait', 'waitFor'],
         'CONSTRUCTION': ['build'],
         'SENSORS': ['peekTile', 'check', 'canMove', 'inspect', 'getGridPos', 'findItems'],
         'PROPERTIES': ['x', 'y', 'carry', 'capacity', 'id'],

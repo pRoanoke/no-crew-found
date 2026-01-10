@@ -4,7 +4,8 @@ import { GameEngine } from '../../services/GameEngine';
 import { ResourceType } from '../../types';
 import { 
     CANVAS_WIDTH, CANVAS_HEIGHT, SHIP_CENTER_Y, RESOURCE_COLORS,
-    HALLWAY_START_X, HALLWAY_START_Y, HALLWAY_GRID_WIDTH, HALLWAY_GRID_HEIGHT
+    HALLWAY_START_X, HALLWAY_START_Y, HALLWAY_GRID_WIDTH, HALLWAY_GRID_HEIGHT,
+    BUFFER_START_X, BUFFER_START_Y, BUFFER_GRID_WIDTH, BUFFER_GRID_HEIGHT
 } from '../../constants';
 import { getMouseWorldCoords, getHitTarget } from './interaction';
 
@@ -302,10 +303,18 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     
     const botBetaPos = botBeta ? getScreenPos(botBeta.pos.x, botBeta.pos.y) : { top: 0, left: 0 };
     const chestPos = chestCell ? getScreenPos(chestCell.x, chestCell.y) : { top: 0, left: 0 };
+    
+    // Buffer Anchor (Center of Buffer)
+    const bufferPos = getScreenPos(BUFFER_START_X + BUFFER_GRID_WIDTH / 2, BUFFER_START_Y + BUFFER_GRID_HEIGHT / 2);
 
     return (
         <div ref={containerRef} className="w-full h-full relative overflow-hidden bg-slate-950">
             {/* Tutorial Anchors (Invisible targets for overlay) */}
+            <div 
+                id="loc-buffer" 
+                className="absolute w-8 h-8 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                style={{ top: bufferPos.top, left: bufferPos.left }} 
+            />
             {botBeta && (
                 <div 
                     id="loc-bot-beta" 

@@ -45,7 +45,12 @@ export class APIFactory {
                     const hasSpace = state.bufferGrid.some(c => c.items.length < maxStack);
 
                     if (!hasSpace) {
-                        cb.log('Manipulator', 'Buffer Full. Grab Aborted.', 'error');
+                        // DEBOUNCE LOGGING: Only log once every 60 ticks (approx 1 sec)
+                        const nowTick = state.tick;
+                        if (!man.lastErrorTick || (nowTick - man.lastErrorTick > 60)) {
+                            cb.log('Manipulator', 'Buffer Full. Grab Aborted.', 'error');
+                            man.lastErrorTick = nowTick;
+                        }
                         resolve(false);
                         return;
                     }
@@ -119,7 +124,39 @@ export class APIFactory {
             });
         };
 
-        return {
+        // Navigation Helper for internal API use (pathfinding)
+        const internalMoveTo = async (targetX: number, targetY: number) => {
+            let safety = 100;
+            const destX = targetX;
+            const destY = targetY;
+
+            while (safety-- > 0) {
+                const dx = destX - bot.pos.x;
+                const dy = destY - bot.pos.y;
+
+                if (Math.abs(dx) < 12 && Math.abs(dy) < 12) break;
+
+                const inHallwayBand = bot.pos.y > 350 && bot.pos.y < 420;
+                let dir = '';
+
+                // Simple Hallway Routing Logic
+                if (inHallwayBand && Math.abs(dx) > 12) {
+                   dir = dx > 0 ? 'right' : 'left';
+                } else if (Math.abs(dy) > 12) {
+                   dir = dy > 0 ? 'down' : 'up';
+                } else if (Math.abs(dx) > 12) {
+                   dir = dx > 0 ? 'right' : 'left';
+                }
+                
+                if (dir) {
+                    await queueAction('MOVE', dir);
+                } else {
+                    break;
+                }
+            }
+        };
+
+        const api = {
             get x() { return bot.pos.x; },
             get y() { return bot.pos.y; },
             get tile() { return { x: Math.floor(bot.pos.x / CELL_SIZE), y: Math.floor(bot.pos.y / CELL_SIZE) }; },
@@ -160,7 +197,6 @@ export class APIFactory {
                     grid.forEach(cell => {
                         if (cell.unlocked) {
                             const count = cell.items.filter(i => i.type === type).length;
-                            // Check inventory of buildings too (output only)
                             const buildOutCount = cell.building ? cell.building.output.filter(i => i.type === type).length : 0;
                             
                             if (count > 0 || buildOutCount > 0) {
@@ -195,19 +231,93 @@ export class APIFactory {
             drop: () => queueAction('DROP'),
             takeOne: (arg?: any) => queueAction('TAKE_ONE', arg),
             dropOne: () => queueAction('DROP_ONE'),
+            
+            // NEW PICK METHOD
+            pick: async (type: string, count: number = 1) => {
+                let picked = 0;
+                while(picked < count) {
+                    if (bot.holding.length >= api.capacity) break;
+                    
+                    const items = api.peekTile();
+                    const idx = items.findIndex(i => i.type === type);
+                    
+                    if (idx !== -1) {
+                        await queueAction('TAKE_ONE', idx);
+                        picked++;
+                    } else {
+                        break; 
+                    }
+                }
+            },
 
-            // New Time Functions
             wait: (ms: number) => queueAction('WAIT', ms),
             waitFor: async (condition: () => boolean) => {
-                // Poll condition every 50ms of game time
                 while(!condition()) {
                     await queueAction('WAIT', 50);
                 }
             },
 
-            // Construction
             build: (buildingType: string, options?: any) => queueAction('BUILD', { type: buildingType, options }),
+
+            // --- ADVANCED API: SEARCH ---
+            search: async (type: string, count: number = 1) => {
+                if (!state.flags.searchAlgorithmUnlocked) {
+                    throw new Error("API Limit: Upgrade Engine Efficiency to > 52% to unlock search().");
+                }
+
+                // 1. Record Start Position
+                const startX = bot.pos.x;
+                const startY = bot.pos.y;
+
+                let collected = 0;
+                
+                while (collected < count) {
+                    if (bot.holding.length >= (BASE_BOT_CAPACITY + (bot.carryLevel * BOT_CAPACITY_INC))) break;
+
+                    // 2. Find Targets
+                    const locations = api.findItems(type);
+                    if (!locations || locations.length === 0) break;
+
+                    // 3. Sort by Distance
+                    locations.sort((a, b) => {
+                        const distA = Math.abs(a.x - bot.pos.x) + Math.abs(a.y - bot.pos.y);
+                        const distB = Math.abs(b.x - bot.pos.x) + Math.abs(b.y - bot.pos.y);
+                        return distA - distB;
+                    });
+
+                    const target = locations[0];
+
+                    // 4. Move to Target
+                    await internalMoveTo(target.x, target.y);
+
+                    // 5. Take
+                    let foundOnTile = true;
+                    while (foundOnTile && collected < count && bot.holding.length < (BASE_BOT_CAPACITY + (bot.carryLevel * BOT_CAPACITY_INC))) {
+                        const cellInfo = WorldHelper.getCellAt(state, bot.pos.x, bot.pos.y);
+                        const currentItems = cellInfo ? cellInfo.cell.items : [];
+                        const idx = currentItems.findIndex(i => i.type === type);
+                        
+                        if (idx !== -1) {
+                            await queueAction('TAKE_ONE', idx);
+                            collected++;
+                        } else {
+                            // Check output buffer of building
+                            if (cellInfo && cellInfo.cell.building && cellInfo.cell.building.output.some(i => i.type === type)) {
+                                await queueAction('TAKE_ONE'); // Auto-pulls from output
+                                collected++;
+                            } else {
+                                foundOnTile = false;
+                            }
+                        }
+                    }
+                }
+
+                // 6. Return to Start
+                await internalMoveTo(startX, startY);
+            }
         };
+
+        return api;
     }
 
     static createRoomsAPI(state: GameState) {

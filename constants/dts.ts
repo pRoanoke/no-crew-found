@@ -15,7 +15,10 @@ export const COMMON_DTS = `
     CARBONITE = 'CARBONITE',
     CHEST = 'CHEST',
     IRON_INGOT = 'IRON_INGOT',
-    GEAR = 'GEAR'
+    COPPER_INGOT = 'COPPER_INGOT',
+    WIRE = 'WIRE',
+    GEAR = 'GEAR',
+    MICRO_SCHEME = 'MICRO_SCHEME'
   }
 
   enum BuildingType {
@@ -109,6 +112,7 @@ export const BOT_DTS = `
     drop(): Promise<void>;
     takeOne(indexOrItem: number | Item): Promise<void>;
     dropOne(): Promise<void>;
+    pick(type: ItemType, count?: number): Promise<void>;
     peekTile(): Item[];
     inspect(): InspectResult;
     check(): { type: RoomTypeId, items: string[] } | null;
@@ -120,6 +124,12 @@ export const BOT_DTS = `
     waitFor(condition: () => boolean): Promise<void>;
 
     build(buildingType: BuildingTypeId | BuildingType, options?: { direction?: Direction }): Promise<void>;
+    
+    /**
+     * Advanced Search Algorithm (Requires 52% Fuel)
+     * Finds nearest item, travels to it, picks it up, and returns to start.
+     */
+    search(type: ItemType, count?: number): Promise<void>;
   }
   
   declare var bot: BotAPI;
@@ -166,6 +176,7 @@ export const GLOBAL_LIB_DTS = `
     drop(): Promise<void>;
     takeOne(indexOrItem: number | Item): Promise<void>;
     dropOne(): Promise<void>;
+    pick(type: ItemType, count?: number): Promise<void>;
     peekTile(): Item[];
     inspect(): InspectResult;
     check(): { type: RoomTypeId, items: string[] } | null;
@@ -177,6 +188,7 @@ export const GLOBAL_LIB_DTS = `
     waitFor(condition: () => boolean): Promise<void>;
 
     build(buildingType: BuildingTypeId | BuildingType, options?: { direction?: Direction }): Promise<void>;
+    search(type: ItemType, count?: number): Promise<void>;
   }
 
   // --- MANIPULATOR TYPES ---

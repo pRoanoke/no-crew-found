@@ -29,6 +29,7 @@ interface CodeEditorProps {
   onRunSelectedBot: (id: string, code: string, lineOffset: number) => void;
   onForceHaltBot?: (id: string) => void; // New prop
   onOpenAcademy: () => void;
+  onReplayTutorial?: () => void;
   credits: number;
   bufferStackLevel: number;
   showTutorialBasics: boolean;
@@ -66,6 +67,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   onRunSelectedBot,
   onForceHaltBot,
   onOpenAcademy,
+  onReplayTutorial,
   credits,
   bufferStackLevel,
   showTutorialBasics,
@@ -124,7 +126,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       // Use draft from ref if exists, else fall back to saved draft or deployed code
       const code = draft !== undefined ? draft : getInitialCode(activeTab);
       setTempCode(code);
-      setExecutionLine(undefined);
+      setExecutionLine(undefined); // Explicitly clear line on tab change
       setEditingTabId(null);
   }
 
@@ -173,10 +175,23 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       return matches;
   }, [globalCode]);
 
+  // Reset highlight if bot stops running
+  useEffect(() => {
+      if (activeBot && !activeBot.isRunning) {
+          setExecutionLine(undefined);
+      } else if (isManipulator && !manipulator.isRunning) {
+          setExecutionLine(undefined);
+      }
+  }, [activeBot?.isRunning, manipulator.isRunning, isManipulator]);
+
   useEffect(() => {
       const handler = (e: any) => {
-          if (e.detail.botId === activeTab) setExecutionLine(e.detail.line);
-          else if (activeTab === 'manipulator' && e.detail.botId === 'manipulator') setExecutionLine(e.detail.line);
+          // STRICT MATCHING: Only update highlight if the event ID matches current active tab
+          if (e.detail.botId === activeTab) {
+              setExecutionLine(e.detail.line);
+          } else if (activeTab === 'manipulator' && e.detail.botId === 'manipulator') {
+              setExecutionLine(e.detail.line);
+          }
       };
       window.addEventListener('bot-line-change', handler);
       return () => window.removeEventListener('bot-line-change', handler);
@@ -311,7 +326,8 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
 
         <EditorStatusBar 
             hasErrors={hasErrors} 
-            onOpenAcademy={onOpenAcademy} 
+            onOpenAcademy={onOpenAcademy}
+            onReplayTutorial={onReplayTutorial}
         />
 
         <div className="flex-1 relative bg-slate-900 overflow-hidden" id="tutorial-code-editor">

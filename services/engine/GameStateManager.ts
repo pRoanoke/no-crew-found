@@ -88,11 +88,11 @@ export class GameStateManager {
         return { 
             credits: 0, fuel: INITIAL_FUEL, maxFuel: MAX_FUEL_CAPACITY, resources: initialResources, backgroundStars: stars, particles: [], 
             bufferGrid, engineGrid, hallwayGrid, storageGrid, quartersGrid, labGrid, miningGrid, doors, 
-            manipulator: { id: 'arm-01', pos: manipPos, rangeLevel: 0, speedLevel: 0, cooldown: 0, maxCooldown: 60, holding: null, targetResourceId: null, armPos: { ...manipPos }, targetPos: { ...manipPos }, state: 'IDLE', crashed: false, isRunning: false, runId: 0 }, 
+            manipulator: { id: 'arm-01', pos: manipPos, rangeLevel: 0, speedLevel: 0, cooldown: 0, maxCooldown: 60, holding: null, targetResourceId: null, armPos: { ...manipPos }, targetPos: { ...manipPos }, state: 'IDLE', crashed: false, isRunning: false, runId: 0, lastErrorTick: 0 }, 
             manipulatorCode: BROKEN_MANIPULATOR_CODE, globalCode: DEFAULT_GLOBAL_CODE_RECRUIT, bots: [initialBot], logs: [], tick: 0, stackLevel: 0, bufferStackLevel: 0, resourcesMined: 0, manualFuelDeposited: 0, resourcesRefined: 0,
             flags: { 
                 firstBotFound: false, storageUnlocked: false, manuscriptFound: false, tutorialComplete: false, showTutorialBasics: false, experiencedMode: false, editorUnlocked: false, generatorInspected: false, carboniteHarvested: false, carboniteDelivered: false, automationStarted: false, introSequenceComplete: false, 
-                seenTutorials: [] 
+                seenTutorials: [], searchAlgorithmUnlocked: false
             }, 
             fuelEvent: null, paused: false, pauseRequested: false, stepMode: 'NONE',
             settings 
@@ -121,7 +121,8 @@ export class GameStateManager {
                 carboniteDelivered: !!state.flags.carboniteDelivered,
                 automationStarted: !!state.flags.automationStarted,
                 introSequenceComplete: !!state.flags.introSequenceComplete,
-                seenTutorials: Array.isArray(state.flags.seenTutorials) ? [...state.flags.seenTutorials] : []
+                seenTutorials: Array.isArray(state.flags.seenTutorials) ? [...state.flags.seenTutorials] : [],
+                searchAlgorithmUnlocked: !!state.flags.searchAlgorithmUnlocked
             };
 
             const data = { 
@@ -181,6 +182,7 @@ export class GameStateManager {
                 state.flags.carboniteDelivered = !!data.flags.carboniteDelivered;
                 state.flags.automationStarted = !!data.flags.automationStarted;
                 state.flags.introSequenceComplete = !!data.flags.introSequenceComplete;
+                state.flags.searchAlgorithmUnlocked = !!data.flags.searchAlgorithmUnlocked;
 
                 if (Array.isArray(data.flags.seenTutorials)) {
                     state.flags.seenTutorials = [...data.flags.seenTutorials];

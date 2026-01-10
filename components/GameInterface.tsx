@@ -48,7 +48,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
     actions, 
     onOpenModal, 
     onSelectStorage, 
-    onSelectBot,
+    onSelectBot, 
     selectedBotId, 
     onEditorReady
 }) => {
@@ -57,6 +57,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
     const [isResizing, setIsResizing] = useState(false);
     const [activeTab, setActiveTab] = useState<string>('manipulator');
     const [showSensor, setShowSensor] = useState(false);
+    const [replayTutorialRequested, setReplayTutorialRequested] = useState(false);
 
     const showEditor = state.flags.editorUnlocked;
     
@@ -183,96 +184,104 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
     } else if (state.flags.manuscriptFound) {
         // INDUSTRIALIZATION PHASE
         
-        // 1. Check if Smeltery Built
-        const hasSmeltery = 
-            engine.state.storageGrid.some(c => c.building?.type === 'SMELTERY') ||
-            engine.state.quartersGrid.some(c => c.building?.type === 'SMELTERY') ||
-            engine.state.labGrid.some(c => c.building?.type === 'SMELTERY') ||
-            engine.state.miningGrid.some(c => c.building?.type === 'SMELTERY');
-
-        tasks.push({ 
-            id: 'build-smelter', 
-            text: "Construct a SMELTERY (Needs 5 IRON, 2 CARBONITE)", 
-            complete: hasSmeltery 
-        });
-
-        // 2. Check Refined Count (Phase 1: Iron)
-        const refined = state.resourcesRefined || 0;
-        const ironTarget = 5;
-        const isIronRefinedComplete = refined >= ironTarget;
+        // 0. Check Iron Harvest (Prerequisite for Smelter)
+        const hasIronInCode = engine.state.manipulatorCode.includes('IRON') || engine.state.manipulatorCode.includes('ItemType.IRON');
+        // Or check storage directly
+        const ironCount = engine.state.bufferGrid.reduce((acc, c) => acc + c.items.filter(i => i.type === ResourceType.IRON).length, 0);
         
-        tasks.push({ 
-            id: 'refine-iron', 
-            text: `Refine IRON INGOTS (${Math.min(refined, ironTarget)}/${ironTarget})`, 
-            complete: isIronRefinedComplete 
-        });
+        const isIronHarvestComplete = hasIronInCode || ironCount >= 5;
 
-        // 3. Check Assembler Built (Phase 2)
-        if (hasSmeltery && isIronRefinedComplete) {
-            const hasAssembler = 
-                engine.state.storageGrid.some(c => c.building?.type === 'ASSEMBLER') ||
-                engine.state.quartersGrid.some(c => c.building?.type === 'ASSEMBLER') ||
-                engine.state.labGrid.some(c => c.building?.type === 'ASSEMBLER') ||
-                engine.state.miningGrid.some(c => c.building?.type === 'ASSEMBLER');
+        if (!isIronHarvestComplete) {
+            tasks.push({ 
+                id: 'harvest-iron', 
+                text: "Update Manipulator: Gather IRON (Required for construction)", 
+                complete: false 
+            });
+        } else {
+            // 1. Check if Smeltery Built
+            const hasSmeltery = 
+                engine.state.storageGrid.some(c => c.building?.type === 'SMELTERY') ||
+                engine.state.quartersGrid.some(c => c.building?.type === 'SMELTERY') ||
+                engine.state.labGrid.some(c => c.building?.type === 'SMELTERY') ||
+                engine.state.miningGrid.some(c => c.building?.type === 'SMELTERY');
 
-            tasks.push({
-                id: 'build-assembler',
-                text: "Construct an ASSEMBLER (Needs 5 IRON INGOTS)",
-                complete: hasAssembler
+            tasks.push({ 
+                id: 'build-smelter', 
+                text: "Construct a SMELTERY (Needs 5 IRON, 2 CARBONITE)", 
+                complete: hasSmeltery 
             });
 
-            // 4. Setup Copper Processing (Refine Copper)
-            // Need to check if user has refined Copper ingots. 
-            // We can approximate this by checking the total refined count vs what we expect.
-            // But state.resourcesRefined counts ANY refinement.
-            // Let's count actual Copper Ingots in storage/bots to see if they figured it out.
-            const copperIngotCount = 
-                engine.state.storageGrid.reduce((acc, cell) => acc + cell.items.filter(i => i.type === ResourceType.COPPER_INGOT).length, 0) +
-                engine.state.bots.reduce((acc, b) => acc + b.holding.filter(i => i.type === ResourceType.COPPER_INGOT).length, 0) +
-                // Check Assembler inventory for Copper Ingots (as input)
-                engine.state.storageGrid.reduce((acc, cell) => acc + (cell.building?.inventory.filter(i => i.type === ResourceType.COPPER_INGOT).length || 0), 0);
+            // 2. Check Refined Count (Phase 1: Iron)
+            const refined = state.resourcesRefined || 0;
+            const ironTarget = 5;
+            const isIronRefinedComplete = refined >= ironTarget;
+            
+            tasks.push({ 
+                id: 'refine-iron', 
+                text: `Refine IRON INGOTS (${Math.min(refined, ironTarget)}/${ironTarget})`, 
+                complete: isIronRefinedComplete 
+            });
 
-            const copperTarget = 5;
-            const isCopperRefinedComplete = copperIngotCount >= copperTarget;
+            // 3. Check Assembler Built (Phase 2)
+            if (hasSmeltery && isIronRefinedComplete) {
+                const hasAssembler = 
+                    engine.state.storageGrid.some(c => c.building?.type === 'ASSEMBLER') ||
+                    engine.state.quartersGrid.some(c => c.building?.type === 'ASSEMBLER') ||
+                    engine.state.labGrid.some(c => c.building?.type === 'ASSEMBLER') ||
+                    engine.state.miningGrid.some(c => c.building?.type === 'ASSEMBLER');
 
-            if (hasAssembler) {
                 tasks.push({
-                    id: 'setup-copper',
-                    text: `Setup Copper Processing (Refine ${Math.min(copperIngotCount, copperTarget)}/${copperTarget} Copper Ingots)`,
-                    complete: isCopperRefinedComplete
+                    id: 'build-assembler',
+                    text: "Construct an ASSEMBLER (Needs 5 IRON INGOTS)",
+                    complete: hasAssembler
                 });
-                
-                // Hint for copper
-                if (!isCopperRefinedComplete) {
-                     // Check if manipulator code has 'COPPER'
-                     const manipCode = engine.state.manipulatorCode;
-                     if (!manipCode.includes('COPPER') && !manipCode.includes('ItemType.COPPER')) {
-                         tasks.push({
-                             id: 'hint-copper-code',
-                             text: "HINT: Update Manipulator code to grab COPPER",
-                             complete: false
-                         });
-                     }
+
+                // 4. Setup Copper Processing (Refine Copper)
+                const copperIngotCount = 
+                    engine.state.storageGrid.reduce((acc, cell) => acc + cell.items.filter(i => i.type === ResourceType.COPPER_INGOT).length, 0) +
+                    engine.state.bots.reduce((acc, b) => acc + b.holding.filter(i => i.type === ResourceType.COPPER_INGOT).length, 0) +
+                    engine.state.storageGrid.reduce((acc, cell) => acc + (cell.building?.inventory.filter(i => i.type === ResourceType.COPPER_INGOT).length || 0), 0);
+
+                const copperTarget = 5;
+                const isCopperRefinedComplete = copperIngotCount >= copperTarget;
+
+                if (hasAssembler) {
+                    tasks.push({
+                        id: 'setup-copper',
+                        text: `Setup Copper Processing (Refine ${Math.min(copperIngotCount, copperTarget)}/${copperTarget} Copper Ingots)`,
+                        complete: isCopperRefinedComplete
+                    });
+                    
+                    if (!isCopperRefinedComplete) {
+                         const manipCode = engine.state.manipulatorCode;
+                         if (!manipCode.includes('COPPER') && !manipCode.includes('ItemType.COPPER')) {
+                             tasks.push({
+                                 id: 'hint-copper-code',
+                                 text: "HINT: Update Manipulator code to grab COPPER",
+                                 complete: false
+                             });
+                         }
+                    }
                 }
-            }
 
-            // 5. Construct Lab
-            if (isCopperRefinedComplete) {
-                const hasLab = 
-                    engine.state.storageGrid.some(c => c.building?.type === 'LAB') ||
-                    engine.state.quartersGrid.some(c => c.building?.type === 'LAB') ||
-                    engine.state.labGrid.some(c => c.building?.type === 'LAB') ||
-                    engine.state.miningGrid.some(c => c.building?.type === 'LAB');
+                // 5. Construct Lab
+                if (isCopperRefinedComplete) {
+                    const hasLab = 
+                        engine.state.storageGrid.some(c => c.building?.type === 'LAB') ||
+                        engine.state.quartersGrid.some(c => c.building?.type === 'LAB') ||
+                        engine.state.labGrid.some(c => c.building?.type === 'LAB') ||
+                        engine.state.miningGrid.some(c => c.building?.type === 'LAB');
 
-                tasks.push({
-                    id: 'build-lab',
-                    text: "Construct RESEARCH LAB (Needs 10 Iron Ingots, 5 Copper Ore)",
-                    complete: hasLab
-                });
+                    tasks.push({
+                        id: 'build-lab',
+                        text: "Construct RESEARCH LAB (Needs 10 Iron Ingots, 5 Copper Ore)",
+                        complete: hasLab
+                    });
 
-                if (hasLab) {
-                    isTaskComplete = true;
-                    tasks.push({ id: 'done', text: "Expansion Phase Complete.", complete: true });
+                    if (hasLab) {
+                        isTaskComplete = true;
+                        tasks.push({ id: 'done', text: "Expansion Phase Complete.", complete: true });
+                    }
                 }
             }
         }
@@ -304,6 +313,8 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                 actions={actions} 
                 activeTab={activeTab} 
                 isAnimationComplete={animComplete}
+                replayRequested={replayTutorialRequested}
+                onReplayHandled={() => setReplayTutorialRequested(false)}
             />
             
             {/* LEFT: CANVAS */}
@@ -401,6 +412,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                                 onRunSelectedBot={(id, c, offset) => engine.runBotWithOverrides(id, c, offset)}
                                 onForceHaltBot={(id) => { engine.hardStopBot(id); actions.setBots([...engine.state.bots]); }}
                                 onOpenAcademy={() => window.dispatchEvent(new CustomEvent('open-docs', { detail: { category: state.flags.showTutorialBasics ? 'ACADEMY' : undefined } }))}
+                                onReplayTutorial={() => setReplayTutorialRequested(true)}
                                 showTutorialBasics={state.flags.showTutorialBasics}
                                 firstBotFound={state.flags.firstBotFound}
                                 manuscriptFound={state.flags.manuscriptFound}

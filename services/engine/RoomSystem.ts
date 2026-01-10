@@ -401,6 +401,15 @@ export class RoomSystem {
         const now = performance.now();
         if (state.fuel > 0) state.fuel = Math.max(0, state.fuel - FUEL_CONSUMPTION_RATE);
 
+        // FUEL REWARD CHECK (52%)
+        const fuelRatio = state.fuel / state.maxFuel;
+        if (fuelRatio > 0.52 && !state.flags.searchAlgorithmUnlocked) {
+            state.flags.searchAlgorithmUnlocked = true;
+            cb.showToast("System Upgrade", "Search Algorithm Uploaded. bot.search() unlocked.", 'mission');
+            cb.log('System', 'New API Method: bot.search(type, count)', 'system');
+            cb.save();
+        }
+
         if (state.fuel < state.maxFuel) {
             outer: for(const cell of state.engineGrid) {
                 if (cell.items.length > 0) {
@@ -452,7 +461,8 @@ export class RoomSystem {
             // Mining is 4x4. We spawn in the center-ish (Index 5: 1,1)
             const miningSpawn = state.miningGrid[5];
             if (miningSpawn && !state.bots.some(b => b.id === 'bot-beta')) {
-                const UNIT_BETA_CODE = `
+                // CONDITIONAL CODE based on Experience Mode
+                const UNIT_BETA_CODE = state.flags.experiencedMode ? `
 await findAndGrab(bot, [{ type: ItemType.CARBONITE, count: 2 }])
 await bot.drop();
 
@@ -461,7 +471,7 @@ await bot.drop();
 await bot.build(BuildingType.SMELTERY)
 await findAndGrab(bot, [{ type: ItemType.COPPER, count: 5 }])
 await bot.drop();
-                `.trim();
+                `.trim() : "// Unit-Beta Online.\n// Program me to assist Unit-Alpha.";
 
                 const newBot: Bot = { 
                     id: `bot-beta`, name: `Unit-Beta`, color: '#3b82f6', // Blue
@@ -484,8 +494,6 @@ await bot.drop();
 
             cb.log('System', 'Station power restored. Sectors unlocked.', 'system');
             cb.save();
-            // REMOVED MODAL TRIGGER AS REQUESTED
-            // cb.triggerModal('STORAGE_UNLOCKED');
         }
     }
 }

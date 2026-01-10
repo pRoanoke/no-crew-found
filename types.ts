@@ -102,6 +102,7 @@ export interface Manipulator extends GameEntity {
   currentLine?: number; // Line number of the active command
   isRunning?: boolean;
   runId?: number;
+  lastErrorTick?: number; // For debouncing errors
 }
 
 export type ActionType = 'MOVE' | 'TAKE' | 'DROP' | 'TAKE_ONE' | 'DROP_ONE' | 'WAIT' | 'BUILD';
@@ -266,6 +267,7 @@ export interface GameState {
     carboniteDelivered: boolean; // Quest Step: First fuel delivered
     automationStarted: boolean; // Quest Step: Player clicked corrupt manual control
     introSequenceComplete: boolean; // Tracks if the bot intro animation has played
+    searchAlgorithmUnlocked: boolean; // Quest Step: 52% Fuel Reward
     
     // Generic UI Flags (Decoupled from specific steps)
     seenTutorials: string[]; 

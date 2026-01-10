@@ -153,6 +153,18 @@ export class GameEngine {
       }
   }
 
+  public markTutorialUnseen(tutorialId: string) {
+      if (!this.state.flags.seenTutorials) return;
+      
+      const idx = this.state.flags.seenTutorials.indexOf(tutorialId);
+      if (idx !== -1) {
+          this.state.flags.seenTutorials.splice(idx, 1);
+          // Need to clone to trigger React update in hooks
+          this.state.flags.seenTutorials = [...this.state.flags.seenTutorials];
+          this.saveGame();
+      }
+  }
+
   public inspectGenerator() {
       if (!this.state.flags.generatorInspected) {
           this.state.flags.generatorInspected = true;
@@ -754,9 +766,21 @@ await bot.drop();
   private getCallerLine(): number {
       try { throw new Error(); } catch (e: any) {
           const lines = (e.stack || '').split('\n');
+          // Global lines count used to offset and find user code
+          const globalLines = this.state.globalCode ? this.state.globalCode.split('\n').length : 0;
+          
           for (const line of lines) {
               const match = line.match(/(?:<anonymous>|eval|Function):(\d+):/);
-              if (match && match[1]) return parseInt(match[1], 10);
+              if (match && match[1]) {
+                  const raw = parseInt(match[1], 10);
+                  
+                  // Check if this line belongs to the User Bot Code (not Global Lib)
+                  // Equation: RelativeBotLine = Raw - Offset - Preamble(2) - GlobalLines
+                  const rel = (raw - GameEngine.stackOffset) - (2 + globalLines);
+                  
+                  // If rel >= 0, we found the bot script frame. Return raw line so emitLineChange can process it.
+                  if (rel >= 0) return raw;
+              }
           }
       }
       return -1;
