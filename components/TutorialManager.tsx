@@ -236,7 +236,6 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
                     text: (
                         <span>
                             Code written here is accessible by ALL bots and the Manipulator. It's the perfect place for helper functions.<br/><br/>
-                            Since this is a shared scope, you can access the global <code>bot</code> object directly (it refers to whichever bot is running the code).<br/><br/>
                             Copy and paste this function into the editor:<br/><br/>
                             <div className="bg-slate-950 p-2 rounded text-xs font-mono text-purple-300 border border-purple-900/50 mb-2 select-text">
                                 async function moveTimes(dir, n) {'{'}<br/>
@@ -249,17 +248,8 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
                                 {'}'}
                             </div>
                             As you can see, we already have <code>grab()</code> here which helps us to save space and write a single line to call to action.
-                        </span>
-                    )
-                },
-                {
-                    targetId: 'tutorial-deploy-btn',
-                    title: 'Deploy Library',
-                    position: 'top' as const,
-                    text: (
-                        <span>
-                            <b>CRITICAL:</b> Changes to the Global Library are NOT applied instantly.<br/><br/>
-                            You MUST click <b>UPDATE LIB</b> (or press Ctrl+S) to compile and deploy your helper functions to the network.
+                            <br/><br/>
+                            <b>REMEMBER:</b> You MUST click <b>UPDATE LIB</b> to save changes here!
                         </span>
                     )
                 }
@@ -305,14 +295,14 @@ const TutorialManager: React.FC<TutorialManagerProps> = ({ engine, state, action
                     text: (
                         <span>
                             Also detected: A <b>Secure Cache</b> in the newly opened <b>Quarters Sector</b> (Top Left).<br/><br/>
-                            Program a bot to travel there and <b>TAKE</b> the object to decrypt its contents and unlock new blueprints.
+                            Program a bot to travel there and pick it up (<b>TAKE</b>) to decrypt its contents and unlock new blueprints.
                         </span>
                     )
                 },
                 {
                     targetId: 'loc-buffer',
                     title: 'Resource Diversification',
-                    position: 'top' as const,
+                    position: 'bottom' as const,
                     text: (
                         <span>
                             To expand our base we will need more other resources.<br/><br/>

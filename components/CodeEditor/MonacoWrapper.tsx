@@ -38,6 +38,34 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
     const monaco = useMonaco();
     const lintDisposerRef = useRef<null | (() => void)>(null);
 
+    // --- HELPER: FORCE LAYOUT & TOKENS ---
+    const forceLayoutRefresh = useCallback(() => {
+        const editor = editorRef.current;
+        if (!editor || !monaco) return;
+
+        // 1. Force Theme re-apply
+        monaco.editor.setTheme(THEME_NAME);
+        
+        // 2. Force measure
+        editor.layout();
+
+        // 3. Hack: Insert and remove a space to force tokenization/render refresh
+        // This fixes the issue where switching tabs sometimes renders a blank or misaligned editor
+        // until the user types or clicks.
+        const model = editor.getModel();
+        if (model) {
+            const isReadOnly = editor.getOption(monaco.editor.EditorOption.readOnly);
+            if (!isReadOnly) {
+                editor.executeEdits('hack', [{ 
+                    range: new monaco.Range(1, 1, 1, 1), 
+                    text: ' ' 
+                }]);
+                // Undo immediately so the file isn't marked as dirty/changed if it wasn't
+                editor.trigger('keyboard', 'undo');
+            }
+        }
+    }, [monaco]);
+
     // --- BEFORE MOUNT: GLOBAL CONFIGURATION ---
     const handleBeforeMount = () => {
         if (!monaco) return;
@@ -87,16 +115,32 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
     // --- UPDATES: TYPE DEFINITIONS SYNC ---
     useEffect(() => {
         if (!monaco) return;
+        // console.log("Injecting Type Definitions", typeDefinitions.length);
         monaco.typescript.javascriptDefaults.setExtraLibs(typeDefinitions);
     }, [typeDefinitions, monaco]);
 
-    // --- TAB SWITCH: FORCE THEME & LAYOUT ---
+    // --- TAB SWITCH: FORCE REFRESH ---
     useEffect(() => {
         if (monaco && editorRef.current) {
-            monaco.editor.setTheme(THEME_NAME);
-            editorRef.current.layout();
+            const editor = editorRef.current;
+            
+            // Clear any lingering decorations from previous tab immediately
+            const model = editor.getModel();
+            if (model) {
+                const currentDecorations = model.getAllDecorations();
+                const executionDecorations = currentDecorations
+                    .filter((d: any) => d.options.className === 'line-execution-highlight')
+                    .map((d: any) => d.id);
+                editor.deltaDecorations(executionDecorations, []);
+            }
+
+            // Perform Layout Hack
+            // Small timeout to allow Monaco to swap the model first
+            setTimeout(() => {
+                forceLayoutRefresh();
+            }, 10);
         }
-    }, [activeTab, monaco]);
+    }, [activeTab, monaco, forceLayoutRefresh]);
 
     // --- LINTING SETUP ---
     const setupLinting = useCallback(() => {
@@ -115,7 +159,7 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
             const STANDARD_ASYNC = [
                 'bot.move', 'bot.take', 'bot.drop', 'bot.takeOne', 
                 'bot.dropOne', 'bot.wait', 'bot.waitFor', 'bot.build', 
-                'manipulator.grab'
+                'manipulator.grab', 'bot.pick', 'bot.search'
             ];
             
             // Combine with user custom functions, removing duplicates
@@ -124,12 +168,6 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
             // Escape for regex
             const keywordPattern = allAsyncKeywords.map(k => k.replace(/\./g, '\\.')).join('|');
             
-            // REGEX EXPLANATION:
-            // (?<!function\s+)  -> Negative Lookbehind: Match NOT preceded by "function " (ignores declarations)
-            // \b                -> Word boundary
-            // (${pattern})      -> The function name
-            // \s*               -> Optional whitespace
-            // \(                -> Opening parenthesis (Function Call)
             const actionRegex = new RegExp(`(?<!function\\s+)\\b(${keywordPattern})\\s*\\(`, 'g');
 
             let match;
@@ -146,24 +184,15 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
                 let found = false;
                 let charsScanned = 0;
 
-                // Scan backwards for 'await'
-                // We look for the 'await' keyword in the characters preceding the function call
                 while (cursor >= 0 && charsScanned < 500) {
                     const char = code[cursor];
-                    // Skip whitespace
                     if (!/\s/.test(char)) {
-                        // Check if the 5 chars ending at cursor match 'await'
-                        // cursor points to last char of 'await' (t)
                         if (cursor >= 4 && code.substring(cursor - 4, cursor + 1) === 'await') {
                             const beforeAwait = cursor - 5;
-                            // Ensure 'await' is a distinct word
                             if (beforeAwait < 0 || /[^a-zA-Z0-9_$]/.test(code[beforeAwait])) {
                                 found = true;
                             }
                         }
-                        // If we hit any other non-whitespace char (like ; or }), we assume await is missing for THIS call
-                        // Exception: 'return' might return the promise, which is valid, but for beginners we enforce await.
-                        // We stop scanning.
                         break;
                     }
                     cursor--;
@@ -223,21 +252,18 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
         };
     }, [activeTab, setupLinting]);
 
-    // --- EXECUTION LINE HIGHLIGHT (Robust Implementation) ---
+    // --- EXECUTION LINE HIGHLIGHT ---
     useEffect(() => {
         if (!editorRef.current || !monaco) return;
         const editor = editorRef.current;
         const model = editor.getModel();
-        
         if (!model) return;
 
-        // 1. Find existing execution decorations by class name on the current model
         const currentDecorations = model.getAllDecorations();
         const executionDecorations = currentDecorations
             .filter((d: any) => d.options.className === 'line-execution-highlight')
             .map((d: any) => d.id);
 
-        // 2. Prepare new decoration list
         const newDecorations = [];
         if (executionLine !== undefined && executionLine >= 0) {
             const line = executionLine + 1;
@@ -252,19 +278,22 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
                 });
             }
         }
-
-        // 3. Apply changes (Remove old, add new)
         editor.deltaDecorations(executionDecorations, newDecorations);
 
-    }, [executionLine, monaco, activeTab]); // Include activeTab to force re-check on switch
+    }, [executionLine, monaco, activeTab]); 
 
     const handleEditorDidMount = (editor: any, monaco: any) => {
         editorRef.current = editor;
-
-        // Set theme immediately
         monaco.editor.setTheme(THEME_NAME);
 
-        // Event Listeners
+        // --- LAYOUT FORCE HACK & LIB LOAD ---
+        // 1. Force load types immediately
+        monaco.typescript.javascriptDefaults.setExtraLibs(typeDefinitions);
+        
+        // 2. Force layout refresh
+        forceLayoutRefresh();
+        // ------------------------------------
+
         editor.onDidChangeCursorSelection((e: any) => {
             const selection = editor.getModel()?.getValueInRange(e.selection);
             onSelectionChange(selection || '');
@@ -287,7 +316,6 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
         });
 
         onMount(editor, monaco);
-
         if (onReady) onReady();
     };
 

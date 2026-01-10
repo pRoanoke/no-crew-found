@@ -304,16 +304,21 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const botBetaPos = botBeta ? getScreenPos(botBeta.pos.x, botBeta.pos.y) : { top: 0, left: 0 };
     const chestPos = chestCell ? getScreenPos(chestCell.x, chestCell.y) : { top: 0, left: 0 };
     
-    // Buffer Anchor (Center of Buffer)
-    const bufferPos = getScreenPos(BUFFER_START_X + BUFFER_GRID_WIDTH / 2, BUFFER_START_Y + BUFFER_GRID_HEIGHT / 2);
+    // Buffer Anchor (Top-Left of Buffer)
+    const bufferTopLeft = getScreenPos(BUFFER_START_X, BUFFER_START_Y);
 
     return (
         <div ref={containerRef} className="w-full h-full relative overflow-hidden bg-slate-950">
             {/* Tutorial Anchors (Invisible targets for overlay) */}
             <div 
                 id="loc-buffer" 
-                className="absolute w-8 h-8 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-                style={{ top: bufferPos.top, left: bufferPos.left }} 
+                className="absolute pointer-events-none"
+                style={{ 
+                    top: bufferTopLeft.top, 
+                    left: bufferTopLeft.left,
+                    width: BUFFER_GRID_WIDTH * zoom,
+                    height: BUFFER_GRID_HEIGHT * zoom 
+                }} 
             />
             {botBeta && (
                 <div 

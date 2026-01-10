@@ -1,4 +1,5 @@
 
+// ... existing imports ...
 import { GameState, ResourceType, Bot, GridCell } from '../../types';
 import { 
     FUEL_CONSUMPTION_RATE, RESOURCE_FUEL_VALUES, ENGINE_START_X, ENGINE_START_Y, 
@@ -27,7 +28,7 @@ export class RoomSystem {
     }
 
     private static updateConveyors(state: GameState) {
-        const CONVEYOR_SPEED = 0.05; // 5% traversal per tick (approx 20 ticks or 0.33s per tile)
+        const CONVEYOR_SPEED = 0.02; // Slowed down from 0.05 to 0.02 for smoother visual tracking
 
         const allGrids = [
             state.storageGrid, state.quartersGrid, state.labGrid, state.miningGrid,
@@ -114,7 +115,7 @@ export class RoomSystem {
 
                         // Reached end of belt?
                         if (!blocked && conv.progress >= 1.0) {
-                            conv.progress = 1.0; 
+                            // conv.progress = 1.0; // Don't clamp here, wait to see if we push
 
                             if (canPush && target && target.cell) {
                                 let pushed = false;
@@ -127,7 +128,8 @@ export class RoomSystem {
                                     if (nextB.type === 'CONVEYOR') {
                                         if (!nextB.holding) {
                                             nextB.holding = conv.holding;
-                                            nextB.progress = 0; 
+                                            // Carry over overflow progress for smooth visual animation
+                                            nextB.progress = conv.progress - 1.0; 
                                             pushed = true;
                                         }
                                     } 
@@ -150,7 +152,12 @@ export class RoomSystem {
                                 if (pushed) {
                                     conv.holding = null;
                                     conv.progress = 0;
+                                } else {
+                                    // If push failed logic (redundant check?), clamp
+                                    conv.progress = 1.0;
                                 }
+                            } else {
+                                conv.progress = 1.0;
                             }
                         }
                     } 

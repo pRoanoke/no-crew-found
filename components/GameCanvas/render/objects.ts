@@ -80,6 +80,54 @@ const getGlobalNeighbor = (state: GameState, x: number, y: number) => {
     return res ? res.cell : undefined;
 };
 
+// HELPER: Calculate conveyor visuals + return bend info for item animation
+const getConveyorVisuals = (c: GridCell, state: GameState) => {
+    if (!c.building || c.building.type !== 'CONVEYOR') return { bend: 0, rot: 0 };
+
+    const dir = c.building.direction || 'right';
+    let rot = 0;
+    let backX = 0, backY = 0;
+    let leftX = 0, leftY = 0;
+    let rightX = 0, rightY = 0;
+
+    if (dir === 'right') { rot = 0; backX = -CELL_SIZE; backY = 0; leftX = 0; leftY = -CELL_SIZE; rightX = 0; rightY = CELL_SIZE; } 
+    else if (dir === 'down') { rot = Math.PI/2; backX = 0; backY = -CELL_SIZE; leftX = CELL_SIZE; leftY = 0; rightX = -CELL_SIZE; rightY = 0; } 
+    else if (dir === 'left') { rot = Math.PI; backX = CELL_SIZE; backY = 0; leftX = 0; leftY = CELL_SIZE; rightX = 0; rightY = -CELL_SIZE; } 
+    else if (dir === 'up') { rot = -Math.PI/2; backX = 0; backY = CELL_SIZE; leftX = -CELL_SIZE; leftY = 0; rightX = CELL_SIZE; rightY = 0; }
+
+    const backCell = getGlobalNeighbor(state, c.x + backX, c.y + backY);
+    const leftCell = getGlobalNeighbor(state, c.x + leftX, c.y + leftY);
+    const rightCell = getGlobalNeighbor(state, c.x + rightX, c.y + rightY);
+
+    const isInput = (n: GridCell | undefined, requiredDir: string) => {
+        if (!n || !n.building) return false;
+        if (n.building.type === 'CONVEYOR') {
+            return n.building.direction === requiredDir;
+        }
+        return true;
+    };
+
+    const dirMap: any = {
+        'right': { left: 'down', right: 'up' },
+        'down': { left: 'left', right: 'right' },
+        'left': { left: 'up', right: 'down' },
+        'up': { left: 'right', right: 'left' }
+    };
+    
+    const myMap = dirMap[dir];
+    const hasBackInput = isInput(backCell, dir); 
+    const hasLeftInput = isInput(leftCell, myMap.left);
+    const hasRightInput = isInput(rightCell, myMap.right);
+
+    let bend = 0;
+    if (!hasBackInput) {
+        if (hasLeftInput) bend = -1;
+        else if (hasRightInput) bend = 1;
+    }
+
+    return { bend, rot };
+};
+
 // Separated function to just draw the building geometry
 const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, state: GameState) => {
     if (!c.building) return;
@@ -89,7 +137,6 @@ const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, state: G
     
     // Scale Animation for working machines
     if (c.building.status === 'PROCESSING') {
-        // Sine wave between ~0.9 and 1.1
         const pulse = 1.0 - (Math.sin(Date.now() / 150) * 0.08); 
         ctx.scale(pulse, pulse);
     }
@@ -110,7 +157,6 @@ const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, state: G
         
         // RECIPE INDICATOR
         if (c.building.recipe) {
-             // Small dot color based on recipe
              ctx.fillStyle = c.building.recipe === 'WIRE' ? '#fdba74' : c.building.recipe === 'MICRO_SCHEME' ? '#4ade80' : '#bfdbfe';
              ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI*2); ctx.fill();
         }
@@ -122,134 +168,79 @@ const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, state: G
         }
     } 
     else if (c.building.type === 'CHEST') {
-        // Main Box
-        ctx.fillStyle = '#b45309'; // Amber-700
+        ctx.fillStyle = '#b45309'; 
         ctx.fillRect(-10, -8, 20, 16);
-        
-        // Lid / Rim
-        ctx.fillStyle = '#d97706'; // Amber-600
+        ctx.fillStyle = '#d97706'; 
         ctx.fillRect(-11, -8, 22, 4);
-        
-        // Metal Corners
-        ctx.fillStyle = '#fcd34d'; // Amber-300 (Goldish)
+        ctx.fillStyle = '#fcd34d'; 
         ctx.fillRect(-10, -8, 2, 16);
         ctx.fillRect(8, -8, 2, 16);
-        
-        // Lock
         ctx.fillStyle = '#fff';
         ctx.fillRect(-2, -4, 4, 6);
     }
     else if (c.building.type === 'LAB') {
-        // Base
-        ctx.fillStyle = '#4c1d95'; // Violet-900
+        ctx.fillStyle = '#4c1d95'; 
         ctx.fillRect(-10, -10, 20, 20);
-        ctx.strokeStyle = '#a78bfa'; // Violet-400
+        ctx.strokeStyle = '#a78bfa'; 
         ctx.lineWidth = 1;
         ctx.strokeRect(-10, -10, 20, 20);
-        
-        // Screen / Flask
         ctx.fillStyle = '#000';
         ctx.fillRect(-6, -6, 12, 12);
         
-        // Bubbling Flask Animation
         const t = Date.now() / 300;
-        ctx.fillStyle = '#a855f7'; // Purple-500
+        ctx.fillStyle = '#a855f7'; 
         ctx.beginPath();
         ctx.arc(0, 2, 4, 0, Math.PI*2);
         ctx.rect(-1, -4, 2, 6);
         ctx.fill();
         
-        // Bubbles
         ctx.fillStyle = '#e9d5ff';
         ctx.beginPath();
         ctx.arc(Math.sin(t)*2, -4 - (t%1)*4, 1, 0, Math.PI*2);
         ctx.fill();
     }
     else if (c.building.type === 'CONVEYOR') {
-        const dir = c.building.direction || 'right';
-        let rot = 0;
-        let backX = 0, backY = 0;
-        let leftX = 0, leftY = 0;
-        let rightX = 0, rightY = 0;
-
-        if (dir === 'right') { rot = 0; backX = -CELL_SIZE; backY = 0; leftX = 0; leftY = -CELL_SIZE; rightX = 0; rightY = CELL_SIZE; } 
-        else if (dir === 'down') { rot = Math.PI/2; backX = 0; backY = -CELL_SIZE; leftX = CELL_SIZE; leftY = 0; rightX = -CELL_SIZE; rightY = 0; } 
-        else if (dir === 'left') { rot = Math.PI; backX = CELL_SIZE; backY = 0; leftX = 0; leftY = CELL_SIZE; rightX = 0; rightY = -CELL_SIZE; } 
-        else if (dir === 'up') { rot = -Math.PI/2; backX = 0; backY = CELL_SIZE; leftX = -CELL_SIZE; leftY = 0; rightX = CELL_SIZE; rightY = 0; }
-
-        const backCell = getGlobalNeighbor(state, c.x + backX, c.y + backY);
-        const leftCell = getGlobalNeighbor(state, c.x + leftX, c.y + leftY);
-        const rightCell = getGlobalNeighbor(state, c.x + rightX, c.y + rightY);
-
-        // Check if neighbor is ANY building, or a Conveyor pointing at us
-        const isInput = (n: GridCell | undefined, requiredDir: string) => {
-            if (!n || !n.building) return false;
-            // If it's a conveyor, it MUST point at us
-            if (n.building.type === 'CONVEYOR') {
-                return n.building.direction === requiredDir;
-            }
-            // If it's a machine, it counts as an input source (visually)
-            return true;
-        };
-
-        const dirMap: any = {
-            'right': { left: 'down', right: 'up' },
-            'down': { left: 'left', right: 'right' },
-            'left': { left: 'up', right: 'down' },
-            'up': { left: 'right', right: 'left' }
-        };
+        const { bend, rot } = getConveyorVisuals(c, state);
         
-        const myMap = dirMap[dir];
-        const hasBackInput = isInput(backCell, dir); 
-        const hasLeftInput = isInput(leftCell, myMap.left);
-        const hasRightInput = isInput(rightCell, myMap.right);
-
-        let bend = 0;
-        if (!hasBackInput) {
-            if (hasLeftInput) bend = -1;
-            else if (hasRightInput) bend = 1;
-        }
-
         ctx.rotate(rot);
 
-        // --- CONVEYOR VISUALS ---
         const beltWidth = 18;
-        const railColor = '#334155'; // Slate 700
-        const trackColor = '#0f172a'; // Slate 900
-        const plateColor = '#1e293b'; // Slate 800
-        const arrowColor = '#38bdf8'; // Sky 400 (Neon)
+        const railColor = '#334155';
+        const trackColor = '#0f172a';
+        const plateColor = '#1e293b';
+        const arrowColor = '#38bdf8';
 
         ctx.lineCap = 'butt';
 
-        // 1. Rails (Sides)
+        // 1. Rails
         ctx.strokeStyle = railColor;
-        ctx.lineWidth = beltWidth + 4; // Slightly wider for rails
+        ctx.lineWidth = beltWidth + 4; 
         ctx.beginPath();
         if (bend === 0) { ctx.moveTo(-12, 0); ctx.lineTo(12, 0); } 
         else if (bend === -1) ctx.arc(12, -12, 12, Math.PI, Math.PI / 2, true);
         else if (bend === 1) ctx.arc(12, 12, 12, Math.PI, 3 * Math.PI / 2, false);
         ctx.stroke();
 
-        // 2. Track Background (Dark)
+        // 2. Track Background
         ctx.strokeStyle = trackColor;
         ctx.lineWidth = beltWidth;
-        ctx.stroke(); // Re-stroke same path with inner width
+        ctx.stroke(); 
 
-        // 3. Moving Plates (Texture)
+        // 3. Moving Plates
         ctx.strokeStyle = plateColor;
         ctx.lineWidth = beltWidth - 4; 
-        ctx.setLineDash([2, 6]); // Thin plates, wide gaps
-        const animOffset = (Date.now() / 40) % 8; // Speed
+        ctx.setLineDash([2, 6]); 
+        const animOffset = (Date.now() / 40) % 8; 
         ctx.lineDashOffset = -animOffset;
         ctx.stroke();
-        ctx.setLineDash([]); // Reset
+        ctx.setLineDash([]); 
 
-        // 4. Directional Chevrons (Arrows)
+        // 4. Directional Chevrons
         ctx.strokeStyle = arrowColor;
         ctx.lineWidth = 2;
-        ctx.setLineDash([4, 20]); // Arrow spacing
-        ctx.lineDashOffset = -animOffset * 2; // Move faster than plates for visibility
-        ctx.globalAlpha = 0.6; // Slight transparency
+        ctx.setLineDash([4, 20]); 
+        ctx.lineDashOffset = -animOffset * 2; 
+        ctx.globalAlpha = 0.6; 
         ctx.stroke();
         ctx.globalAlpha = 1.0;
         ctx.setLineDash([]);
@@ -268,21 +259,47 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[], st
             
             // Conveyor Item
             if (c.building.type === 'CONVEYOR' && c.building.holding) {
+                const { bend, rot } = getConveyorVisuals(c, state);
+                const p = c.building.progress || 0;
+                
                 ctx.save();
                 ctx.translate(c.x, c.y);
-                
-                // Animate along belt direction
-                const p = c.building.progress || 0;
-                const offset = (p - 0.5) * CELL_SIZE; 
-                
-                const dir = c.building.direction || 'right';
-                
-                if (dir === 'right') ctx.translate(offset, 0);
-                else if (dir === 'left') ctx.translate(-offset, 0);
-                else if (dir === 'down') ctx.translate(0, offset);
-                else if (dir === 'up') ctx.translate(0, -offset);
+                ctx.rotate(rot);
+
+                // ANIMATE ITEM POSITION BASED ON BEND
+                if (bend === 0) {
+                    // Straight: Move from Left (-12) to Right (12)
+                    // Note: visual context rotates so "Forward" is positive X
+                    const x = (p * 24) - 12;
+                    ctx.translate(x, 0);
+                } else if (bend === -1) {
+                    // Left Input: Curve from Bottom (0, 12) to Right (12, 0) relative to rotated context?
+                    // "Left Input" in visual calculation means input is at (-90 deg). 
+                    // Visual context: Forward is Right (0 deg).
+                    // Left (visually) is Top (-90 deg) in canvas coords (y is down).
+                    // In canvas: rot aligns output to Right (0 rad).
+                    // "Left Input" means source is at -PI/2.
+                    // Visual calculation: arc center at (12, -12).
+                    // Angle moves from PI (180) to PI/2 (90).
+                    const radius = 12;
+                    const angle = Math.PI - (p * (Math.PI / 2)); 
+                    const x = 12 + Math.cos(angle) * radius;
+                    const y = -12 + Math.sin(angle) * radius;
+                    ctx.translate(x, y);
+                } else if (bend === 1) {
+                    // Right Input: Curve from Bottom (+90 deg).
+                    // Visual calculation: arc center at (12, 12).
+                    // Angle moves from PI (180) to 3PI/2 (270).
+                    const radius = 12;
+                    const angle = Math.PI + (p * (Math.PI / 2));
+                    const x = 12 + Math.cos(angle) * radius;
+                    const y = 12 + Math.sin(angle) * radius;
+                    ctx.translate(x, y);
+                }
                 
                 ctx.scale(0.65, 0.65);
+                // Counter-rotate item so it stays upright
+                ctx.rotate(-rot);
                 drawItemShape(ctx, c.building.holding.type);
                 ctx.restore();
             }
