@@ -233,11 +233,8 @@ export class APIFactory {
             dropOne: () => queueAction('DROP_ONE'),
             
             // --- NEW RECRUIT ABSTRACTIONS ---
+            // removed runtime difficulty check to allow expert use without editor prompts
             pick: async (type: string, count: number = 1) => {
-                if (!state.flags.showTutorialBasics) {
-                    throw new Error("Syntax Error: 'pick()' is only available in New Recruit mode. Experts must use 'peekTile()' and 'takeOne()'.");
-                }
-
                 let picked = 0;
                 const maxCapacity = BASE_BOT_CAPACITY + (bot.carryLevel * BOT_CAPACITY_INC);
                 
@@ -256,11 +253,8 @@ export class APIFactory {
                 }
             },
 
+            // removed runtime difficulty check
             bring: async (type: string, count: number = 1) => {
-                if (!state.flags.showTutorialBasics) {
-                    throw new Error("Syntax Error: 'bring()' is only available in New Recruit mode. Experts must implement search algorithms manually.");
-                }
-
                 const startX = bot.pos.x;
                 const startY = bot.pos.y;
                 let delivered = 0;
@@ -332,26 +326,8 @@ export class APIFactory {
                 }
             },
             
+            // removed runtime difficulty check
             goTo: async (tile: { x: number, y: number }) => {
-                if (!state.flags.showTutorialBasics) {
-                    throw new Error("Syntax Error: 'goTo()' is only available in New Recruit mode.");
-                }
-                
-                // Convert Grid Coordinates to World Pixels
-                // We assume tile.x and tile.y are absolute grid indices (0..N) provided by inspection
-                // But Wait, WorldHelper inspection returns grid indices relative to room?
-                // The visual Inspector shows "Cell [X, Y]" which are derived from `cell.x/y`.
-                // Actually, `cell.x` is pixel.
-                // The `onSelectTile` in GameCanvas passes index. `GridInspectorModal` uses `cell.x` (pixel).
-                // But users will likely want to use the coordinates shown in the inspector title `[x, y]`?
-                // The Inspector Modal title shows `[cell.x, cell.y]` which are PIXEL coordinates currently in the code!
-                // Wait, `GridInspectorModal.tsx` shows: `[{cell?.x}, {cell?.y}]`.
-                // To be user friendly, let's allow passing an object that matches the structure from inspection.
-                
-                // However, the `internalMoveTo` expects pixels. 
-                // If the user does Ctrl+Click, we will generate code like `await bot.goTo({ x: 123, y: 456 });`
-                // So we just take pixels directly.
-                
                 await internalMoveTo(tile.x, tile.y);
             },
 

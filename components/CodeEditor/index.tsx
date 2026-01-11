@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Bot, Manipulator } from '../../types';
 import DocsOverlay from '../DocsOverlay';
-import { COMMON_DTS, BOT_DTS, MANIPULATOR_DTS, GLOBAL_LIB_DTS } from '../../constants/dts';
+import { COMMON_DTS, getBotDts, getManipulatorDts, getGlobalDts } from '../../constants/dts';
 
 import { EditorTabs } from './EditorTabs';
 import { EditorStatusBar } from './EditorStatusBar';
@@ -147,13 +147,13 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       let apiUri = 'ts:runtime/common.d.ts';
 
       if (activeTab === 'manipulator') {
-          apiSource += MANIPULATOR_DTS;
+          apiSource = getManipulatorDts();
           apiUri = 'ts:runtime/manipulator.d.ts';
       } else if (activeTab === 'global') {
-          apiSource = GLOBAL_LIB_DTS; 
+          apiSource = getGlobalDts(showTutorialBasics); 
           apiUri = 'ts:runtime/global.d.ts';
       } else {
-          apiSource += BOT_DTS;
+          apiSource = getBotDts(showTutorialBasics);
           apiUri = 'ts:runtime/bot.d.ts';
       }
 
@@ -166,7 +166,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           });
       }
       return libs;
-  }, [activeTab, globalCode]);
+  }, [activeTab, globalCode, showTutorialBasics]);
 
   // ANALYZE GLOBAL CODE FOR CUSTOM ASYNC FUNCTIONS
   const customAsyncKeywords = useMemo(() => {

@@ -94,10 +94,8 @@ export const COMMON_DTS = `
   declare var confirm: (msg: string) => boolean;
 `;
 
-export const BOT_DTS = `
-  ${COMMON_DTS}
-
-  interface BotAPI {
+// Helper: Common Bot Methods (Base)
+const BOT_METHODS_BASE = `
     readonly x: number;
     readonly y: number;
     readonly tile: { x: number; y: number };
@@ -112,7 +110,28 @@ export const BOT_DTS = `
     drop(): Promise<void>;
     takeOne(indexOrItem: number | Item): Promise<void>;
     dropOne(): Promise<void>;
+
+    peekTile(): Item[];
+    inspect(): InspectResult;
+    check(): { type: RoomTypeId, items: string[] } | null;
+    canMove(dir: Direction): boolean;
+    getGridPos(): { room: RoomTypeId, col: number, row: number } | null;
+    findItems(type: ItemType): SearchResult[];
     
+    wait(ms: number): Promise<void>;
+    waitFor(condition: () => boolean): Promise<void>;
+
+    build(buildingType: BuildingTypeId | BuildingType, options?: { direction?: Direction }): Promise<void>;
+    
+    /**
+     * Advanced Search Algorithm (Requires 52% Fuel)
+     * Finds nearest item, travels to it, picks it up, and returns to start.
+     */
+    search(type: ItemType, count?: number): Promise<void>;
+`;
+
+// Helper: Beginner Methods
+const BOT_METHODS_BEGINNER = `
     /**
      * [New Recruit Only]
      * Selectively picks up items of a specific type from the current tile.
@@ -133,31 +152,21 @@ export const BOT_DTS = `
      * Use Ctrl+Click on a tile in the game view to insert its coordinates.
      */
     goTo(tile: { x: number, y: number }): Promise<void>;
+`;
 
-    peekTile(): Item[];
-    inspect(): InspectResult;
-    check(): { type: RoomTypeId, items: string[] } | null;
-    canMove(dir: Direction): boolean;
-    getGridPos(): { room: RoomTypeId, col: number, row: number } | null;
-    findItems(type: ItemType): SearchResult[];
-    
-    wait(ms: number): Promise<void>;
-    waitFor(condition: () => boolean): Promise<void>;
+export const getBotDts = (beginner: boolean) => `
+  ${COMMON_DTS}
 
-    build(buildingType: BuildingTypeId | BuildingType, options?: { direction?: Direction }): Promise<void>;
-    
-    /**
-     * Advanced Search Algorithm (Requires 52% Fuel)
-     * Finds nearest item, travels to it, picks it up, and returns to start.
-     */
-    search(type: ItemType, count?: number): Promise<void>;
+  interface BotAPI {
+    ${BOT_METHODS_BASE}
+    ${beginner ? BOT_METHODS_BEGINNER : ''}
   }
   
   declare var bot: BotAPI;
   declare var rooms: RoomsAPI;
 `;
 
-export const MANIPULATOR_DTS = `
+export const getManipulatorDts = () => `
   ${COMMON_DTS}
 
   interface Resource {
@@ -177,41 +186,13 @@ export const MANIPULATOR_DTS = `
   declare var rooms: RoomsAPI;
 `;
 
-// Global Lib gets everything so helper functions can reference any system
-export const GLOBAL_LIB_DTS = `
+export const getGlobalDts = (beginner: boolean) => `
   ${COMMON_DTS}
 
   // --- BOT TYPES ---
   interface BotAPI {
-    readonly x: number;
-    readonly y: number;
-    readonly tile: { x: number; y: number };
-    readonly room: RoomTypeId;
-    readonly carry: number;
-    readonly capacity: number;
-    readonly id: string;
-    
-    hasItem(): boolean;
-    move(dir: Direction): Promise<void>;
-    take(): Promise<void>;
-    drop(): Promise<void>;
-    takeOne(indexOrItem: number | Item): Promise<void>;
-    dropOne(): Promise<void>;
-    pick(type: ItemType, count?: number): Promise<void>;
-    bring(type: ItemType, count?: number): Promise<void>;
-    goTo(tile: { x: number, y: number }): Promise<void>;
-    peekTile(): Item[];
-    inspect(): InspectResult;
-    check(): { type: RoomTypeId, items: string[] } | null;
-    canMove(dir: Direction): boolean;
-    getGridPos(): { room: RoomTypeId, col: number, row: number } | null;
-    findItems(type: ItemType): SearchResult[];
-    
-    wait(ms: number): Promise<void>;
-    waitFor(condition: () => boolean): Promise<void>;
-
-    build(buildingType: BuildingTypeId | BuildingType, options?: { direction?: Direction }): Promise<void>;
-    search(type: ItemType, count?: number): Promise<void>;
+    ${BOT_METHODS_BASE}
+    ${beginner ? BOT_METHODS_BEGINNER : ''}
   }
 
   // --- MANIPULATOR TYPES ---

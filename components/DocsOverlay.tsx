@@ -150,7 +150,11 @@ const DocsOverlay: React.FC<DocsOverlayProps> = ({ onClose, activeTab, startCate
         const content = DOCS_CONTENT[category as keyof typeof DOCS_CONTENT];
         if (!content) return <div className="text-slate-500 italic p-8">No documentation available for this section.</div>;
 
-        return content.map((item: any, idx: number) => {
+        return content.filter((item: any) => {
+            // Filter beginner commands if not in tutorial mode
+            if (item.beginnerOnly && !showTutorialBasics) return false;
+            return true;
+        }).map((item: any, idx: number) => {
             if (item.type === 'intro') {
                 return (
                     <div key={idx} className="mb-8 bg-gradient-to-r from-slate-800/50 to-transparent p-6 rounded-lg border-l-4 border-space-accent">
