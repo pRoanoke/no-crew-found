@@ -5,7 +5,8 @@ import { ResourceType } from '../../types';
 import { 
     CANVAS_WIDTH, CANVAS_HEIGHT, SHIP_CENTER_Y, RESOURCE_COLORS,
     HALLWAY_START_X, HALLWAY_START_Y, HALLWAY_GRID_WIDTH, HALLWAY_GRID_HEIGHT,
-    BUFFER_START_X, BUFFER_START_Y, BUFFER_GRID_WIDTH, BUFFER_GRID_HEIGHT
+    BUFFER_START_X, BUFFER_START_Y, BUFFER_GRID_WIDTH, BUFFER_GRID_HEIGHT,
+    CELL_SIZE
 } from '../../constants';
 import { getMouseWorldCoords, getHitTarget } from './interaction';
 
@@ -36,6 +37,7 @@ interface GameCanvasProps {
     selectedBotId: string | null;
     isHUDVisible: boolean;
     editorUnlocked: boolean;
+    onInsertCode: (code: string) => void;
 }
 
 const GameCanvas: React.FC<GameCanvasProps> = ({
@@ -54,7 +56,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     onPanChange,
     selectedBotId,
     isHUDVisible,
-    editorUnlocked
+    editorUnlocked,
+    onInsertCode
 }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -122,6 +125,32 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         if (!canvasRef.current) return;
         const rect = canvasRef.current.getBoundingClientRect();
         const world = getMouseWorldCoords(e.clientX, e.clientY, rect, viewSize, zoom, panOffset);
+        
+        // Ctrl+Click for Coordinate Insertion
+        if (e.ctrlKey || e.metaKey) {
+            // Find which tile was clicked by checking if getHitTarget returns a tile
+            const target = getHitTarget(world.x, world.y, engine.state);
+            if (target && 'index' in target) {
+                // Get the cell using standard lookup
+                // We re-use logic similar to WorldHelper to find exact center
+                let grids = [
+                    engine.state.bufferGrid, engine.state.engineGrid, engine.state.hallwayGrid,
+                    engine.state.storageGrid, engine.state.quartersGrid, engine.state.labGrid, engine.state.miningGrid
+                ];
+                
+                for(const g of grids) {
+                    const cell = g.find(c => Math.abs(c.x - world.x) < CELL_SIZE/2 && Math.abs(c.y - world.y) < CELL_SIZE/2);
+                    if (cell) {
+                        onInsertCode(`{ x: ${cell.x}, y: ${cell.y} }`);
+                        // Visual feedback
+                        window.dispatchEvent(new CustomEvent('sfx-trigger', { detail: { id: 'ui-click' } }));
+                        return;
+                    }
+                }
+            }
+            return;
+        }
+
         const t = getHitTarget(world.x, world.y, engine.state);
 
         if (t) {

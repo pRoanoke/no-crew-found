@@ -43,30 +43,23 @@ export class PhysicsSystem {
         if (state.tick % spawnRate === 0) {
             if (Math.random() > 0.1) {
                 const rand = Math.random();
-                let type = ResourceType.TRASH;
+                let type = ResourceType.IRON; // Default
                 
                 // Dynamic Carbonite Probability
-                // Low Fuel = Higher Chance. High Fuel = Lower Chance.
-                // Range: 0.2 (Full Fuel) to 0.6 (Empty Fuel)
+                // Low Fuel = Higher Chance. Range: 0.2 (Full) to 0.6 (Empty)
                 const carboniteChance = 0.2 + ((1 - fuelRatio) * 0.4);
                 
-                // Adjust other probabilities around Carbonite
-                const remaining = 1.0 - carboniteChance;
-                const goldChance = 0.05;
-                const copperChance = 0.07;
-                const iceChance = 0.13;
-                
-                // Determine Thresholds (High to Low)
-                const tGold = 1.0 - goldChance;
-                const tCopper = tGold - copperChance;
-                const tIce = tCopper - iceChance;
-                const tCarbonite = tIce - carboniteChance;
-                
-                if (rand > tGold) type = ResourceType.GOLD; 
-                else if (rand > tCopper) type = ResourceType.COPPER; 
-                else if (rand > tIce) type = ResourceType.ICE; 
-                else if (rand > tCarbonite) type = ResourceType.CARBONITE; 
-                else if (rand > 0.15) type = ResourceType.IRON;
+                if (rand < carboniteChance) {
+                    type = ResourceType.CARBONITE;
+                } else {
+                    // Normalize the remaining probability space [carboniteChance, 1.0] to [0, 1]
+                    const r = (rand - carboniteChance) / (1 - carboniteChance);
+                    
+                    // Ratio: 40% Iron, 40% Copper, 20% Gold
+                    if (r < 0.4) type = ResourceType.IRON;
+                    else if (r < 0.8) type = ResourceType.COPPER;
+                    else type = ResourceType.GOLD;
+                }
                 
                 const yOffset = (Math.random() - 0.5 + Math.random() - 0.5) * 300;
                 state.resources.push({ id: `res-${state.tick}`, type, value: RESOURCE_VALUES[type], pos: { x: 2000, y: SHIP_CENTER_Y + yOffset }, driftSpeed: 1 + Math.random() * 2, radius: 12 });

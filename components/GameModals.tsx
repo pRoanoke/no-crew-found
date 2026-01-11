@@ -15,6 +15,7 @@ import ManuscriptModal from './modals/ManuscriptModal';
 import SmelterModal from './modals/SmelterModal';
 import AssemblerModal from './modals/AssemblerModal';
 import ConveyorModal from './modals/ConveyorModal';
+import ChestModal from './modals/ChestModal';
 
 interface GameModalsProps {
   modalType: ModalType;
@@ -120,6 +121,16 @@ const GameModals: React.FC<GameModalsProps> = ({
                           onDemolish={demolishHandler} 
                           onSetRecipe={(recipeId) => engine.setBuildingRecipe(selectedGridType || 'storage', selectedStorageIndex, recipeId)}
                           onSave={() => engine.saveGame()}
+                      />
+                  );
+              }
+
+              if (building && building.type === 'CHEST') {
+                  return (
+                      <ChestModal
+                          building={building}
+                          onClose={onClose}
+                          onDemolish={demolishHandler}
                       />
                   );
               }

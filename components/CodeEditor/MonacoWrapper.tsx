@@ -18,6 +18,7 @@ interface MonacoWrapperProps {
     onSelectionChange: (text: string) => void;
     onValidate: (hasError: boolean) => void;
     onReady?: () => void;
+    codeInsertion?: string | null;
 }
 
 export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
@@ -32,7 +33,8 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
                                                                 onMount,
                                                                 onSelectionChange,
                                                                 onValidate,
-                                                                onReady
+                                                                onReady,
+                                                                codeInsertion
                                                             }) => {
     const editorRef = useRef<any>(null);
     const monaco = useMonaco();
@@ -65,6 +67,24 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
             }
         }
     }, [monaco]);
+
+    // --- HANDLE EXTERNAL INSERTION ---
+    useEffect(() => {
+        if (codeInsertion && editorRef.current && monaco) {
+            const editor = editorRef.current;
+            const position = editor.getPosition();
+            
+            // Insert text at cursor
+            editor.executeEdits('insertion', [{
+                range: new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column),
+                text: codeInsertion,
+                forceMoveMarkers: true
+            }]);
+            
+            // Focus editor
+            editor.focus();
+        }
+    }, [codeInsertion, monaco]);
 
     // --- BEFORE MOUNT: GLOBAL CONFIGURATION ---
     const handleBeforeMount = () => {
@@ -159,7 +179,7 @@ export const MonacoWrapper: React.FC<MonacoWrapperProps> = ({
             const STANDARD_ASYNC = [
                 'bot.move', 'bot.take', 'bot.drop', 'bot.takeOne', 
                 'bot.dropOne', 'bot.wait', 'bot.waitFor', 'bot.build', 
-                'manipulator.grab', 'bot.pick', 'bot.search'
+                'manipulator.grab', 'bot.pick', 'bot.search', 'bot.goTo', 'bot.bring'
             ];
             
             // Combine with user custom functions, removing duplicates

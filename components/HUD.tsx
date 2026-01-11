@@ -78,10 +78,13 @@ const HUD: React.FC<HUDProps> = ({
                     
                     <div className="p-3">
                         <div className="space-y-3">
+                            {/* Credits Hidden per user request */}
+                            {/* 
                             <div className="flex justify-between items-center">
                                 <span className="text-xs text-slate-400 uppercase select-none">Credits</span>
                                 <span className="text-xl font-mono text-yellow-400">{credits.toLocaleString()} ₡</span>
-                            </div>
+                            </div> 
+                            */}
                             
                             <div>
                                 <div className="flex justify-between text-xs mb-1">

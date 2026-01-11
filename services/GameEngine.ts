@@ -16,6 +16,8 @@ import { PhysicsSystem } from './engine/PhysicsSystem';
 import { BotSystem, IEngineCallbacks } from './engine/BotSystem';
 import { ManipulatorSystem } from './engine/ManipulatorSystem';
 import { RoomSystem } from './engine/RoomSystem';
+import { ConstructionSystem } from './engine/ConstructionSystem';
+import { EconomySystem } from './engine/EconomySystem';
 
 export class GameEngine {
   public state: GameState;
@@ -55,13 +57,8 @@ export class GameEngine {
 
   // --- ORCHESTRATION ---
 
-  public update(manipulatorCode: string) {
-      if (this.state.paused) return;
-      
-      this.state.tick++;
-      
-      // Pass this as IEngineCallbacks
-      const cb: IEngineCallbacks = {
+  private getCallbacks(): IEngineCallbacks {
+      return {
           log: (s, m, t) => this.log(s, m, t),
           showToast: (t, m, type) => this.showToast(t, m, type),
           save: () => this.saveGame(),
@@ -70,6 +67,15 @@ export class GameEngine {
           getRelativeLine: (raw) => this.getRelativeLine(raw),
           triggerModal: (type) => { if(this.modalCallback) this.modalCallback(type); }
       };
+  }
+
+  public update(manipulatorCode: string) {
+      if (this.state.paused) return;
+      
+      this.state.tick++;
+      
+      // Pass this as IEngineCallbacks
+      const cb = this.getCallbacks();
 
       // Run Systems
       RoomSystem.update(this.state, cb);
@@ -219,245 +225,35 @@ export class GameEngine {
   // --- UPGRADES & UTILS ---
 
   public upgradeManipulator(type: 'RANGE'|'SPEED') {
-      const man = this.state.manipulator;
-      const level = type === 'RANGE' ? man.rangeLevel : man.speedLevel;
-      const costs = type === 'RANGE' ? MANIPULATOR_UPGRADE_COSTS.RANGE : MANIPULATOR_UPGRADE_COSTS.SPEED;
-      const cost = costs[level + 1];
-      
-      if (cost && this.state.credits >= cost) {
-          this.state.credits -= cost;
-          if (type === 'RANGE') man.rangeLevel++;
-          else {
-              man.speedLevel++;
-              man.maxCooldown = Math.max(10, 60 - (man.speedLevel * 10));
-          }
-          this.log('System', `Manipulator ${type} Upgraded`);
-          if(this.creditsCallback) this.creditsCallback(this.state.credits);
-          this.saveGame();
-      }
+      EconomySystem.upgradeManipulator(this.state, type, this.getCallbacks(), (c) => { if(this.creditsCallback) this.creditsCallback(c); });
   }
 
   public upgradeBuffer(type: 'STACK') {
-      const cost = BUFFER_UPGRADE_COSTS.STACK[this.state.bufferStackLevel + 1];
-      if (cost && this.state.credits >= cost) {
-          this.state.credits -= cost;
-          this.state.bufferStackLevel++;
-          this.log('System', `Buffer Stack Limit: ${BASE_BUFFER_STACK + this.state.bufferStackLevel * BUFFER_STACK_INC}`);
-          if(this.creditsCallback) this.creditsCallback(this.state.credits);
-          this.saveGame();
-      }
+      EconomySystem.upgradeBuffer(this.state, this.getCallbacks(), (c) => { if(this.creditsCallback) this.creditsCallback(c); });
   }
 
   public upgradeBot(id: string) {
-      const bot = this.state.bots.find(b => b.id === id);
-      if(bot) {
-          const cost = BOT_UPGRADE_COSTS.CARRY[bot.carryLevel + 1];
-          if (cost && this.state.credits >= cost) {
-              this.state.credits -= cost;
-              bot.carryLevel++;
-              this.log('System', `${bot.name} Carry Upgraded`);
-              if(this.creditsCallback) this.creditsCallback(this.state.credits);
-              this.saveGame();
-          }
-      }
+      EconomySystem.upgradeBot(this.state, id, this.getCallbacks(), (c) => { if(this.creditsCallback) this.creditsCallback(c); });
   }
 
   public sellResourcesInCell(type: any, index: number) {
-      let grid = this.state.bufferGrid;
-      if (type === 'engine') grid = this.state.engineGrid;
-      const cell = grid[index];
-      if (cell && cell.items.length > 0) {
-          cell.items = [];
-          this.log('System', 'Incinerated.');
-          this.saveGame();
-      }
-  }
-
-  // AUTO ROTATE LOGIC for Conveyors
-  private autoRotateConveyorNeighbors(grid: GridCell[], index: number, w: number, h: number) {
-      const cell = grid[index];
-      // Only runs if the newly built thing is a conveyor
-      if (!cell.building || cell.building.type !== 'CONVEYOR') return;
-
-      const getIdx = (c: number, r: number) => {
-          if (c < 0 || c >= w || r < 0 || r >= h) return -1;
-          return r * w + c;
-      };
-
-      const cx = index % w;
-      const cy = Math.floor(index / w);
-
-      // Directions neighbors need to point to connect to us
-      const neighbors = [
-          { dir: 'down', idx: getIdx(cx, cy - 1) },  // Top neighbor (y-1) needs to point DOWN to hit us (y)
-          { dir: 'up', idx: getIdx(cx, cy + 1) },    // Bottom neighbor (y+1) needs to point UP to hit us (y)
-          { dir: 'right', idx: getIdx(cx - 1, cy) }, // Left neighbor (x-1) needs to point RIGHT to hit us (x)
-          { dir: 'left', idx: getIdx(cx + 1, cy) }   // Right neighbor (x+1) needs to point LEFT to hit us (x)
-      ];
-
-      neighbors.forEach(n => {
-          if (n.idx === -1) return;
-          const nbCell = grid[n.idx];
-          
-          if (nbCell.building && nbCell.building.type === 'CONVEYOR') {
-              const currDir = nbCell.building.direction || 'right';
-              if (currDir === n.dir) return;
-
-              const nx = n.idx % w;
-              const ny = Math.floor(n.idx / w);
-              
-              let targetIdx = -1;
-              if (currDir === 'up') targetIdx = getIdx(nx, ny - 1);
-              else if (currDir === 'down') targetIdx = getIdx(nx, ny + 1);
-              else if (currDir === 'left') targetIdx = getIdx(nx - 1, ny);
-              else if (currDir === 'right') targetIdx = getIdx(nx + 1, ny);
-
-              let hasTail = false;
-              if (targetIdx !== -1) {
-                  const targetCell = grid[targetIdx];
-                  if (targetCell && targetCell.building) {
-                      hasTail = true;
-                  }
-              }
-
-              if (!hasTail) {
-                  nbCell.building.direction = n.dir as any;
-              }
-          }
-      });
+      EconomySystem.sellResourcesInCell(this.state, type, index, this.getCallbacks());
   }
 
   public constructBuilding(gridType: string, index: number, buildingType: 'SMELTERY' | 'ASSEMBLER' | 'CONVEYOR' | 'CHEST' | 'LAB', direction?: 'up' | 'down' | 'left' | 'right') {
-      let grid = this.state.storageGrid;
-      let w = STORAGE_COLS;
-      let h = STORAGE_ROWS;
-
-      if (gridType === 'quarters') { grid = this.state.quartersGrid; w = QUARTERS_COLS; h = QUARTERS_ROWS; }
-      if (gridType === 'lab') { grid = this.state.labGrid; w = LAB_COLS; h = LAB_ROWS; }
-      if (gridType === 'mining') { grid = this.state.miningGrid; w = MINING_COLS; h = MINING_ROWS; }
-      if (gridType === 'hallway') { grid = this.state.hallwayGrid; w = HALLWAY_LENGTH_TILES; h = HALLWAY_WIDTH_TILES; }
-
-      const cell = grid[index];
-      if (!cell || cell.building) return;
-
-      const items = [...cell.items];
-      
-      const checkCost = (costs: Record<string, number>) => {
-          for (const [type, amt] of Object.entries(costs)) {
-              const count = items.filter(i => i.type === type).length;
-              if (count < amt) return false;
-          }
-          return true;
-      };
-
-      const consumeCost = (costs: Record<string, number>) => {
-          let newItems = [...cell.items];
-          for (const [type, amt] of Object.entries(costs)) {
-              let needed = amt;
-              newItems = newItems.filter(i => {
-                  if (i.type === type && needed > 0) { needed--; return false; }
-                  return true;
-              });
-          }
-          cell.items = newItems;
-      };
-
-      if (buildingType === 'CONVEYOR') {
-          if (checkCost(BUILDING_COSTS.CONVEYOR)) {
-              consumeCost(BUILDING_COSTS.CONVEYOR);
-              cell.building = { 
-                  type: 'CONVEYOR', 
-                  status: 'IDLE', 
-                  inventory: [], 
-                  output: [], 
-                  progress: 0,
-                  direction: direction || 'right',
-                  holding: null
-              };
-              this.autoRotateConveyorNeighbors(grid, index, w, h);
-              this.log('Construction', 'Conveyor Belt Deployed', 'system');
-              this.saveGame();
-          }
-      } else if (buildingType === 'SMELTERY') {
-          if (checkCost(BUILDING_COSTS.SMELTERY)) {
-              consumeCost(BUILDING_COSTS.SMELTERY);
-              cell.building = { type: 'SMELTERY', status: 'IDLE', inventory: [], output: [], progress: 0 };
-              this.log('Construction', 'Smeltery Built', 'system');
-              this.saveGame();
-          }
-      } else if (buildingType === 'ASSEMBLER') {
-          if (checkCost(BUILDING_COSTS.ASSEMBLER)) {
-              consumeCost(BUILDING_COSTS.ASSEMBLER);
-              cell.building = { type: 'ASSEMBLER', status: 'IDLE', inventory: [], output: [], progress: 0, recipe: undefined };
-              this.log('Construction', 'Assembler Built', 'system');
-              this.saveGame();
-          }
-      } else if (buildingType === 'CHEST') {
-          if (checkCost(BUILDING_COSTS.CHEST)) {
-              consumeCost(BUILDING_COSTS.CHEST);
-              cell.building = { type: 'CHEST', status: 'IDLE', inventory: [], output: [], progress: 0 };
-              this.log('Construction', 'Storage Chest Built', 'system');
-              this.saveGame();
-          }
-      } else if (buildingType === 'LAB') {
-          if (checkCost(BUILDING_COSTS.LAB)) {
-              consumeCost(BUILDING_COSTS.LAB);
-              cell.building = { type: 'LAB', status: 'IDLE', inventory: [], output: [], progress: 0 };
-              this.log('Construction', 'Research Lab Built', 'system');
-              this.saveGame();
-          }
-      }
+      ConstructionSystem.constructBuilding(this.state, gridType, index, buildingType, direction, this.getCallbacks());
   }
 
   public demolishBuilding(gridType: string, index: number) {
-      let grid = this.state.storageGrid;
-      if (gridType === 'quarters') grid = this.state.quartersGrid;
-      if (gridType === 'lab') grid = this.state.labGrid;
-      if (gridType === 'mining') grid = this.state.miningGrid;
-      if (gridType === 'hallway') grid = this.state.hallwayGrid;
-      if (gridType === 'buffer') grid = this.state.bufferGrid;
-
-      const cell = grid[index];
-      if (cell && cell.building) {
-          // Refund contents to floor
-          if (cell.building.inventory) cell.items.push(...cell.building.inventory);
-          if (cell.building.output) cell.items.push(...cell.building.output);
-          if (cell.building.holding) cell.items.push(cell.building.holding);
-          
-          cell.building = undefined;
-          this.log('Construction', 'Building Demolished', 'system');
-          this.saveGame();
-      }
+      ConstructionSystem.demolishBuilding(this.state, gridType, index, this.getCallbacks());
   }
 
   public rotateConveyor(gridType: string, index: number, dir: 'up' | 'down' | 'left' | 'right') {
-      let grid = this.state.storageGrid;
-      if (gridType === 'quarters') grid = this.state.quartersGrid;
-      if (gridType === 'lab') grid = this.state.labGrid;
-      if (gridType === 'mining') grid = this.state.miningGrid;
-      if (gridType === 'hallway') grid = this.state.hallwayGrid;
-      if (gridType === 'buffer') grid = this.state.bufferGrid;
-
-      const cell = grid[index];
-      if (cell && cell.building && cell.building.type === 'CONVEYOR') {
-          cell.building.direction = dir;
-          this.saveGame();
-      }
+      ConstructionSystem.rotateConveyor(this.state, gridType, index, dir, this.getCallbacks());
   }
   
   public setBuildingRecipe(gridType: string, index: number, recipeId: string) {
-      let grid = this.state.storageGrid;
-      if (gridType === 'quarters') grid = this.state.quartersGrid;
-      if (gridType === 'lab') grid = this.state.labGrid;
-      if (gridType === 'mining') grid = this.state.miningGrid;
-      if (gridType === 'hallway') grid = this.state.hallwayGrid;
-      
-      const cell = grid[index];
-      if (cell && cell.building && cell.building.type === 'ASSEMBLER') {
-          cell.building.recipe = recipeId;
-          this.log('System', `Assembler recipe set to ${recipeId}`, 'info');
-          this.saveGame();
-      }
+      ConstructionSystem.setBuildingRecipe(this.state, gridType, index, recipeId, this.getCallbacks());
   }
 
   public triggerBotExecution(id: string, code?: string, lineOffset?: number) {

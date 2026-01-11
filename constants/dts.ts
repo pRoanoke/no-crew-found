@@ -112,7 +112,28 @@ export const BOT_DTS = `
     drop(): Promise<void>;
     takeOne(indexOrItem: number | Item): Promise<void>;
     dropOne(): Promise<void>;
+    
+    /**
+     * [New Recruit Only]
+     * Selectively picks up items of a specific type from the current tile.
+     */
     pick(type: ItemType, count?: number): Promise<void>;
+    
+    /**
+     * [New Recruit Only]
+     * Fully automates finding, fetching, and returning items to the current location.
+     * @param type The ResourceType to fetch.
+     * @param count The TOTAL amount of items to deliver.
+     */
+    bring(type: ItemType, count?: number): Promise<void>;
+    
+    /**
+     * [New Recruit Only]
+     * Travels to a specific tile coordinate.
+     * Use Ctrl+Click on a tile in the game view to insert its coordinates.
+     */
+    goTo(tile: { x: number, y: number }): Promise<void>;
+
     peekTile(): Item[];
     inspect(): InspectResult;
     check(): { type: RoomTypeId, items: string[] } | null;
@@ -177,6 +198,8 @@ export const GLOBAL_LIB_DTS = `
     takeOne(indexOrItem: number | Item): Promise<void>;
     dropOne(): Promise<void>;
     pick(type: ItemType, count?: number): Promise<void>;
+    bring(type: ItemType, count?: number): Promise<void>;
+    goTo(tile: { x: number, y: number }): Promise<void>;
     peekTile(): Item[];
     inspect(): InspectResult;
     check(): { type: RoomTypeId, items: string[] } | null;

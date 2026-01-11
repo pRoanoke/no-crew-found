@@ -2,7 +2,6 @@
 import React from 'react';
 import { GameEngine } from '../../services/GameEngine';
 import { ModalType, ResourceType } from '../../types';
-import { BUFFER_UPGRADE_COSTS } from '../../constants';
 import { BUILDINGS, BuildingConfig } from '../../constants/buildings';
 
 interface GridInspectorModalProps {
@@ -42,30 +41,6 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
     const hasItems = cell && cell.items.length > 0;
     const items = cell ? cell.items : [];
     
-    // Upgrade Button (Buffer Only)
-    const isBuffer = modalType === 'BUFFER_MANAGE' || selectedGridType === 'buffer';
-    let upgradeButton = null;
-    if (isBuffer && selectedStorageIndex !== null) {
-        const nextLevel = engine.state.bufferStackLevel + 1;
-        const cost = BUFFER_UPGRADE_COSTS.STACK[nextLevel];
-        if (cost) {
-            upgradeButton = (
-              <div className="mt-4 pt-4 border-t border-slate-700">
-                  <div className="flex justify-between items-center mb-2">
-                       <span className="text-xs text-slate-400">Upgrade Stack Limit</span>
-                       <span className="text-xs text-yellow-400 font-mono">{cost} ₡</span>
-                  </div>
-                  <button 
-                     onClick={() => engine.upgradeBuffer('STACK')} 
-                     className={`w-full py-2 rounded text-xs font-bold ${engine.state.credits >= cost ? 'bg-slate-700 hover:bg-slate-600 text-white' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}`}
-                  >
-                     Upgrade
-                  </button>
-              </div>
-            );
-        }
-    }
-
     const isEngine = modalType === 'ENGINE_MANAGE' || selectedGridType === 'engine';
 
     const getStackSummary = (items: any[]) => {
@@ -191,7 +166,7 @@ const GridInspectorModal: React.FC<GridInspectorModalProps> = ({ engine, modalTy
                      <div className="text-slate-500 italic p-4 text-center">Empty</div>
                  )}
                  
-                 {upgradeButton}
+                 {/* Upgrade buttons removed */}
                  
                  {/* Construction Section */}
                  {isConstructibleZone && !cell?.building && (

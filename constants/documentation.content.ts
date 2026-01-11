@@ -75,7 +75,8 @@ await bot.take();        // Waits for pickup`
               { label: "F1", desc: "Opens the Command Palette. Access Find/Replace, Theme settings, and more." },
               { label: "Alt + Click", desc: "Add multiple cursors to edit multiple lines at once." },
               { label: "Ctrl + F", desc: "Open the Find widget." },
-              { label: "Ctrl + Space", desc: "Trigger IntelliSense / Autocomplete manually." }
+              { label: "Ctrl + Space", desc: "Trigger IntelliSense / Autocomplete manually." },
+              { label: "Ctrl + Click (Canvas)", desc: "Click on any tile in the game view while holding Ctrl to insert its coordinates into your code." }
           ]
       }
   ],
@@ -195,12 +196,14 @@ const gridY = Math.floor(bot.y / TILE_SIZE);`
     }
   ],
   ACTIONS: [
+    { title: "pick", signature: "pick(type: ItemType, count?: number): Promise<void>", desc: "**New Recruit Only**.\n\nIntelligently picks up a specific type of item from the current tile, ignoring other items. Automatically handles stacks.", isAsync: true, example: `await bot.pick(ItemType.IRON, 5); // Pick 5 Iron` },
+    { title: "bring", signature: "bring(type: ItemType, count?: number): Promise<void>", desc: "**New Recruit Only**.\n\nHigh-level automation command. The bot will search for the specified item, travel to it, pick it up, return to the starting location, and drop it.\n\nIt repeats this process until the TOTAL requested count has been delivered.", isAsync: true, example: `// Fetch 5 Carbonite total\nawait bot.bring(ItemType.CARBONITE, 5);` },
+    { title: "goTo", signature: "goTo(tile: {x: number, y: number}): Promise<void>", desc: "**New Recruit Only**.\n\nTravels to a specific coordinate.\n\n**Tip:** Ctrl+Click any tile in the game view to instantly insert its coordinates into your code!", isAsync: true, example: `await bot.goTo({ x: 744, y: 348 });` },
     { title: "move", signature: "move(dir: Direction): Promise<void>", desc: "Queues a movement command. Resolves when destination is reached.", isAsync: true, example: `await bot.move('up');` },
     { title: "take", signature: "take(): Promise<void>", desc: "Takes ALL items from current tile.", isAsync: true, example: `await bot.take();` },
     { title: "drop", signature: "drop(): Promise<void>", desc: "Drops ALL items to current tile.", isAsync: true, example: `await bot.drop();` },
     { title: "takeOne", signature: "takeOne(item?): Promise<void>", desc: "Takes a single item (or specific item stack) from tile.", isAsync: true, example: `await bot.takeOne();` },
     { title: "dropOne", signature: "dropOne(): Promise<void>", desc: "Drops a single item.", isAsync: true, example: `await bot.dropOne();` },
-    { title: "pick", signature: "pick(type: ItemType, count?: number): Promise<void>", desc: "Selectively picks up items of a specific type from the current tile.", isAsync: true, example: `await bot.pick(ItemType.IRON, 5); // Pick 5 Iron` },
     { title: "wait", signature: "wait(ms: number): Promise<void>", desc: "Pauses bot execution for a specified duration in milliseconds.", isAsync: true, example: `await bot.wait(1000); // Wait 1 second` },
     { title: "waitFor", signature: "waitFor(condition: () => boolean): Promise<void>", desc: "Pauses execution until the condition function returns true. Checks every 50ms.", isAsync: true, example: `await bot.waitFor(() => bot.carry < bot.capacity);` }
   ],
@@ -281,7 +284,7 @@ if (isFull(bot)) {
     },
     {
         title: "InspectResult Interface",
-        type: "code",
+        type: "code", 
         desc: "Returned by bot.inspect(). Contains info about all 4 directions.",
         code: `interface InspectResult {
   up: TileInfo;
@@ -322,7 +325,7 @@ export const resolveDocsCategory = (keyword: string): string | null => {
     
     // Check main sections
     const sections: Record<string, string[]> = {
-        'ACTIONS': ['move', 'take', 'drop', 'takeOne', 'dropOne', 'pick', 'wait', 'waitFor'],
+        'ACTIONS': ['move', 'take', 'drop', 'takeOne', 'dropOne', 'pick', 'bring', 'goTo', 'wait', 'waitFor'],
         'CONSTRUCTION': ['build'],
         'SENSORS': ['peekTile', 'check', 'canMove', 'inspect', 'getGridPos', 'findItems'],
         'PROPERTIES': ['x', 'y', 'carry', 'capacity', 'id'],

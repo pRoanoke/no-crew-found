@@ -45,6 +45,9 @@ interface CodeEditorProps {
   onUpdateBotDraft?: (id: string, code: string) => void;
   manipulatorDraftCode?: string;
   globalDraftCode?: string;
+  
+  // Insertion
+  codeInsertion?: string | null;
 }
 
 export const CodeEditor: React.FC<CodeEditorProps> = ({
@@ -80,7 +83,8 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   onUpdateGlobalDraft,
   onUpdateBotDraft,
   manipulatorDraftCode,
-  globalDraftCode
+  globalDraftCode,
+  codeInsertion
 }) => {
   const [tempCode, setTempCode] = useState('');
   const [showDocs, setShowDocs] = useState(false);
@@ -352,6 +356,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
                     monacoRef.current = monaco;
                     if(onReady) onReady();
                 }}
+                codeInsertion={codeInsertion}
              />
         </div>
 

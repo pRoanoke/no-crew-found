@@ -46,7 +46,7 @@ export const BUILDINGS: Record<string, BuildingConfig> = {
     LAB: {
         id: 'LAB',
         name: 'Research Lab',
-        cost: { [ResourceType.IRON_INGOT]: 10, [ResourceType.COPPER]: 5 },
+        cost: { [ResourceType.MICRO_SCHEME]: 4, [ResourceType.COPPER_INGOT]: 2 },
         desc: "Unlocks new technology trees.",
         icon: "🔬",
         color: "text-purple-400"

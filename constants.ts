@@ -230,13 +230,18 @@ export const DEFAULT_BOT_CODE_RECRUIT = `// UNIT: ALPHA
 export const AUTOMATION_READY_CODE_RECRUIT = `// UNIT: ALPHA
 // MISSION: RETRIEVE & REFUEL
 // AUTOMATIC CONTROL ESTABLISHED
-// PREVIOUS ACTIONS DETECTED >>
 
-// > await bot.move('right') 9 times
-// > await bot.take()
+// We need to keep the engine running.
+// Instead of writing complex loops manually, use the automated command:
 
-// > await bot.move('left') 9 times
-// > await bot.drop()
+await bot.bring(ItemType.CARBONITE, 5);
+
+// This will automatically:
+// 1. Find Carbonite
+// 2. Go get it
+// 3. Bring it here
+// 4. Drop it
+// 5. Repeat until 5 units are delivered
 `.trim();
 
 export const AUTOMATION_READY_CODE_EXP = `

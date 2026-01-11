@@ -1,15 +1,16 @@
 
 import React, { useState, useEffect } from 'react';
 import { GameEngine } from '../services/GameEngine';
-import { ModalType, GameState, LogEntry, Bot, Manipulator, ResourceType } from '../types';
+import { ModalType, GameState, LogEntry, Bot, Manipulator } from '../types';
 import { audioManager } from '../services/AudioManager';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, BUFFER_START_X, BUFFER_START_Y, CELL_SIZE } from '../constants';
 
 import GameCanvas from './GameCanvas';
 import { CodeEditor } from './CodeEditor/index';
 import Console from './Console';
-import HUD, { StoryTask } from './HUD';
+import HUD from './HUD';
 import TutorialManager from './TutorialManager';
+import { useQuestTracker } from '../hooks/useQuestTracker';
 
 // Define the subset of state provided by useGameEngine
 interface UIState {
@@ -25,10 +26,7 @@ interface UIState {
     paused: boolean;
     pauseRequested: boolean;
     resourcesRefined?: number; 
-    
-    // Grids needed for task checking
-    // NOTE: GameEngine state exposes these directly via engine.state, but if we need reactivity we might need to expose them in useGameEngine. 
-    // For now we use engine.state direct access for checks since they are heavy to clone every frame.
+    // Note: UIState doesn't expose grids directly for shallow props, but hook accesses engine.state
 }
 
 interface GameInterfaceProps {
@@ -58,6 +56,9 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
     const [activeTab, setActiveTab] = useState<string>('manipulator');
     const [showSensor, setShowSensor] = useState(false);
     const [replayTutorialRequested, setReplayTutorialRequested] = useState(false);
+    
+    // Code Insertion Bridge
+    const [codeInsertion, setCodeInsertion] = useState<string | null>(null);
 
     const showEditor = state.flags.editorUnlocked;
     
@@ -168,126 +169,8 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
     }, [isResizing]);
 
     // --- TASK LOGIC ---
-    const tasks: StoryTask[] = [];
-    let isTaskComplete = false;
-    
-    if (state.flags.tutorialComplete && !state.flags.generatorInspected) {
-        tasks.push({ id: 'inspect', text: "Inspect Red Flashing Light (Engine Room)", complete: false });
-    } else if (state.flags.generatorInspected && !state.flags.carboniteHarvested) {
-        tasks.push({ id: 'fix-code', text: "Fix manipulator code to find and grab carbonite", complete: false });
-    } else if (state.flags.carboniteHarvested && !state.flags.carboniteDelivered) {
-        tasks.push({ id: 'manual-drop', text: "Deliver Carbonite to Engine (Manual Control)", complete: false });
-    } else if (state.flags.carboniteDelivered && !state.flags.storageUnlocked) {
-        tasks.push({ id: 'refuel', text: "Refuel Engine to 50% Capacity", complete: false });
-    } else if (state.flags.storageUnlocked && !state.flags.manuscriptFound) {
-        tasks.push({ id: 'find-cache', text: "Locate 'Secure Cache' in Quarters (Top Left)", complete: false });
-    } else if (state.flags.manuscriptFound) {
-        // INDUSTRIALIZATION PHASE
-        
-        // 0. Check Iron Harvest (Prerequisite for Smelter)
-        const hasIronInCode = engine.state.manipulatorCode.includes('IRON') || engine.state.manipulatorCode.includes('ItemType.IRON');
-        // Or check storage directly
-        const ironCount = engine.state.bufferGrid.reduce((acc, c) => acc + c.items.filter(i => i.type === ResourceType.IRON).length, 0);
-        
-        const isIronHarvestComplete = hasIronInCode || ironCount >= 5;
-
-        if (!isIronHarvestComplete) {
-            tasks.push({ 
-                id: 'harvest-iron', 
-                text: "Update Manipulator: Gather IRON (Required for construction)", 
-                complete: false 
-            });
-        } else {
-            // 1. Check if Smeltery Built
-            const hasSmeltery = 
-                engine.state.storageGrid.some(c => c.building?.type === 'SMELTERY') ||
-                engine.state.quartersGrid.some(c => c.building?.type === 'SMELTERY') ||
-                engine.state.labGrid.some(c => c.building?.type === 'SMELTERY') ||
-                engine.state.miningGrid.some(c => c.building?.type === 'SMELTERY');
-
-            tasks.push({ 
-                id: 'build-smelter', 
-                text: "Construct a SMELTERY (Needs 5 IRON, 2 CARBONITE)", 
-                complete: hasSmeltery 
-            });
-
-            // 2. Check Refined Count (Phase 1: Iron)
-            const refined = state.resourcesRefined || 0;
-            const ironTarget = 5;
-            const isIronRefinedComplete = refined >= ironTarget;
-            
-            tasks.push({ 
-                id: 'refine-iron', 
-                text: `Refine IRON INGOTS (${Math.min(refined, ironTarget)}/${ironTarget})`, 
-                complete: isIronRefinedComplete 
-            });
-
-            // 3. Check Assembler Built (Phase 2)
-            if (hasSmeltery && isIronRefinedComplete) {
-                const hasAssembler = 
-                    engine.state.storageGrid.some(c => c.building?.type === 'ASSEMBLER') ||
-                    engine.state.quartersGrid.some(c => c.building?.type === 'ASSEMBLER') ||
-                    engine.state.labGrid.some(c => c.building?.type === 'ASSEMBLER') ||
-                    engine.state.miningGrid.some(c => c.building?.type === 'ASSEMBLER');
-
-                tasks.push({
-                    id: 'build-assembler',
-                    text: "Construct an ASSEMBLER (Needs 5 IRON INGOTS)",
-                    complete: hasAssembler
-                });
-
-                // 4. Setup Copper Processing (Refine Copper)
-                const copperIngotCount = 
-                    engine.state.storageGrid.reduce((acc, cell) => acc + cell.items.filter(i => i.type === ResourceType.COPPER_INGOT).length, 0) +
-                    engine.state.bots.reduce((acc, b) => acc + b.holding.filter(i => i.type === ResourceType.COPPER_INGOT).length, 0) +
-                    engine.state.storageGrid.reduce((acc, cell) => acc + (cell.building?.inventory.filter(i => i.type === ResourceType.COPPER_INGOT).length || 0), 0);
-
-                const copperTarget = 5;
-                const isCopperRefinedComplete = copperIngotCount >= copperTarget;
-
-                if (hasAssembler) {
-                    tasks.push({
-                        id: 'setup-copper',
-                        text: `Setup Copper Processing (Refine ${Math.min(copperIngotCount, copperTarget)}/${copperTarget} Copper Ingots)`,
-                        complete: isCopperRefinedComplete
-                    });
-                    
-                    if (!isCopperRefinedComplete) {
-                         const manipCode = engine.state.manipulatorCode;
-                         if (!manipCode.includes('COPPER') && !manipCode.includes('ItemType.COPPER')) {
-                             tasks.push({
-                                 id: 'hint-copper-code',
-                                 text: "HINT: Update Manipulator code to grab COPPER",
-                                 complete: false
-                             });
-                         }
-                    }
-                }
-
-                // 5. Construct Lab
-                if (isCopperRefinedComplete) {
-                    const hasLab = 
-                        engine.state.storageGrid.some(c => c.building?.type === 'LAB') ||
-                        engine.state.quartersGrid.some(c => c.building?.type === 'LAB') ||
-                        engine.state.labGrid.some(c => c.building?.type === 'LAB') ||
-                        engine.state.miningGrid.some(c => c.building?.type === 'LAB');
-
-                    tasks.push({
-                        id: 'build-lab',
-                        text: "Construct RESEARCH LAB (Needs 10 Iron Ingots, 5 Copper Ore)",
-                        complete: hasLab
-                    });
-
-                    if (hasLab) {
-                        isTaskComplete = true;
-                        tasks.push({ id: 'done', text: "Expansion Phase Complete.", complete: true });
-                    }
-                }
-            }
-        }
-    } else {
-        tasks.push({ id: 'boot', text: "Complete Boot Sequence", complete: false });
-    }
+    // Extracted to custom hook for better separation of concerns
+    const { tasks, isTaskComplete } = useQuestTracker(engine.state, state.manipulatorCode, state.resourcesRefined || 0);
 
     // --- HANDLERS ---
     const togglePause = () => {
@@ -343,6 +226,7 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                         selectedBotId={selectedBotId}
                         isHUDVisible={shouldShowHUD}
                         editorUnlocked={state.flags.editorUnlocked}
+                        onInsertCode={(code) => setCodeInsertion(code)}
                     />
 
                     <HUD 
@@ -422,6 +306,8 @@ const GameInterface: React.FC<GameInterfaceProps> = ({
                                 
                                 manipulatorDraftCode={engine.state.manipulatorDraftCode}
                                 globalDraftCode={engine.state.globalDraftCode}
+                                
+                                codeInsertion={codeInsertion}
                             />
                         </div>
                         

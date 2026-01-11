@@ -378,79 +378,94 @@ export class BotSystem {
                 
                 if (bot.holding.length === 0) {
                     action.reject?.("Nothing to drop");
-                } else if (cellInfo.cell.items.length >= limit && cellInfo.type !== 'engine') {
-                    action.reject?.("Floor full");
-                } else {
-                    
-                    // --- BUILDING VALIDATION ---
-                    // Prevent dropping invalid recipes into machines
-                    let validationError: string | null = null;
-                    if (cellInfo.cell.building) {
-                        const bType = cellInfo.cell.building.type;
-                        
-                        // Determine which items are being dropped to validate them specifically
-                        const itemsToDrop = action.type === 'DROP_ONE' 
-                            ? [bot.holding[bot.holding.length - 1]] 
-                            : bot.holding;
+                    return;
+                } 
+                
+                // --- BUILDING VALIDATION ---
+                // Prevent dropping invalid recipes into machines
+                let validationError: string | null = null;
+                if (cellInfo.cell.building) {
+                    const bType = cellInfo.cell.building.type;
+                    const itemsToDrop = action.type === 'DROP_ONE' 
+                        ? [bot.holding[bot.holding.length - 1]] 
+                        : bot.holding;
 
-                        if (bType === 'SMELTERY') {
-                            // Accepts IRON or COPPER only. Rejects CARBONITE.
-                            const invalid = itemsToDrop.some(i => i && i.type !== ResourceType.IRON && i.type !== ResourceType.COPPER);
-                            if (invalid) validationError = "Smeltery only accepts Iron/Copper Ore";
-                        } else if (bType === 'ASSEMBLER') {
-                            // Check Selected Recipe
-                            const recipeId = cellInfo.cell.building.recipe;
-                            if (!recipeId) {
-                                validationError = "Assembler has no recipe selected";
-                            } else {
-                                const recipe = ASSEMBLER_RECIPES[recipeId];
-                                if (recipe) {
-                                    // Verify item is an ingredient
-                                    const allowedInputs = Object.keys(recipe.inputs);
-                                    const invalid = itemsToDrop.some(i => i && !allowedInputs.includes(i.type));
-                                    if (invalid) validationError = `Assembler (Recipe: ${recipe.name}) rejects this item`;
-                                }
+                    if (bType === 'SMELTERY') {
+                        const invalid = itemsToDrop.some(i => i && i.type !== ResourceType.IRON && i.type !== ResourceType.COPPER);
+                        if (invalid) validationError = "Smeltery only accepts Iron/Copper Ore";
+                    } else if (bType === 'ASSEMBLER') {
+                        const recipeId = cellInfo.cell.building.recipe;
+                        if (!recipeId) {
+                            validationError = "Assembler has no recipe selected";
+                        } else {
+                            const recipe = ASSEMBLER_RECIPES[recipeId];
+                            if (recipe) {
+                                const allowedInputs = Object.keys(recipe.inputs);
+                                const invalid = itemsToDrop.some(i => i && !allowedInputs.includes(i.type));
+                                if (invalid) validationError = `Assembler (Recipe: ${recipe.name}) rejects this item`;
                             }
-                        } else if (bType === 'LAB') {
-                            const invalid = itemsToDrop.some(i => i && i.type !== ResourceType.COPPER);
-                            if (invalid) validationError = "Lab currently only accepts COPPER";
                         }
+                    } else if (bType === 'LAB') {
+                        const invalid = itemsToDrop.some(i => i && i.type !== ResourceType.COPPER);
+                        if (invalid) validationError = "Lab currently only accepts COPPER";
                     }
+                }
 
-                    if (validationError) {
-                        action.reject?.(validationError);
-                        bot.currentAction = null;
-                        bot.currentLine = undefined;
-                        return;
-                    }
-                    // ---------------------------
+                if (validationError) {
+                    action.reject?.(validationError);
+                    bot.currentAction = null;
+                    bot.currentLine = undefined;
+                    return;
+                }
+                // ---------------------------
 
-                    const count = action.type === 'DROP_ONE' ? 1 : bot.holding.length;
-                    let carboniteDropped = false;
+                const count = action.type === 'DROP_ONE' ? 1 : bot.holding.length;
+                let carboniteDropped = false;
 
-                    for(let i=0; i<count; i++) {
-                        if (bot.holding.length > 0 && (cellInfo.cell.items.length < limit || cellInfo.type === 'engine')) {
+                // ATTEMPT DROP LOOP
+                // We drop until we run out of items OR the target is full.
+                // We do NOT block/wait. We just resolve().
+                for(let i=0; i<count; i++) {
+                    if (bot.holding.length > 0) {
+                        let canDrop = false;
+                        
+                        if (cellInfo.cell.building) {
+                            const b = cellInfo.cell.building;
+                            const cap = b.type === 'CHEST' ? 20 : 5;
+                            if (b.inventory.length < cap) canDrop = true;
+                        } else {
+                            if (cellInfo.cell.items.length < limit || cellInfo.type === 'engine') canDrop = true;
+                        }
+
+                        if (canDrop) {
                             const item = bot.holding.pop();
                             if (item) {
-                                cellInfo.cell.items.push(item);
-                                if (cellInfo.type === 'engine' && item.type === ResourceType.CARBONITE) {
-                                    carboniteDropped = true;
+                                if (cellInfo.cell.building) {
+                                    cellInfo.cell.building.inventory.push(item);
+                                } else {
+                                    cellInfo.cell.items.push(item);
+                                    if (cellInfo.type === 'engine' && item.type === ResourceType.CARBONITE) {
+                                        carboniteDropped = true;
+                                    }
                                 }
                             }
+                        } else {
+                            // Target Full - Stop trying to drop
+                            break;
                         }
                     }
-
-                    if (carboniteDropped) {
-                        state.manualFuelDeposited++;
-                        if (!state.flags.carboniteDelivered) {
-                            state.flags.carboniteDelivered = true;
-                            cb.showToast("Objective Complete", "Fuel delivered.", 'mission');
-                        }
-                        cb.save();
-                    }
-
-                    action.resolve?.();
                 }
+
+                if (carboniteDropped) {
+                    state.manualFuelDeposited++;
+                    if (!state.flags.carboniteDelivered) {
+                        state.flags.carboniteDelivered = true;
+                        cb.showToast("Objective Complete", "Fuel delivered.", 'mission');
+                    }
+                    cb.save();
+                }
+
+                action.resolve?.();
             }
         }
         else if (action.type === 'MOVE') {

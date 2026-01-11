@@ -232,11 +232,17 @@ export class APIFactory {
             takeOne: (arg?: any) => queueAction('TAKE_ONE', arg),
             dropOne: () => queueAction('DROP_ONE'),
             
-            // NEW PICK METHOD
+            // --- NEW RECRUIT ABSTRACTIONS ---
             pick: async (type: string, count: number = 1) => {
+                if (!state.flags.showTutorialBasics) {
+                    throw new Error("Syntax Error: 'pick()' is only available in New Recruit mode. Experts must use 'peekTile()' and 'takeOne()'.");
+                }
+
                 let picked = 0;
+                const maxCapacity = BASE_BOT_CAPACITY + (bot.carryLevel * BOT_CAPACITY_INC);
+                
                 while(picked < count) {
-                    if (bot.holding.length >= api.capacity) break;
+                    if (bot.holding.length >= maxCapacity) break;
                     
                     const items = api.peekTile();
                     const idx = items.findIndex(i => i.type === type);
@@ -248,6 +254,105 @@ export class APIFactory {
                         break; 
                     }
                 }
+            },
+
+            bring: async (type: string, count: number = 1) => {
+                if (!state.flags.showTutorialBasics) {
+                    throw new Error("Syntax Error: 'bring()' is only available in New Recruit mode. Experts must implement search algorithms manually.");
+                }
+
+                const startX = bot.pos.x;
+                const startY = bot.pos.y;
+                let delivered = 0;
+                const maxCapacity = BASE_BOT_CAPACITY + (bot.carryLevel * BOT_CAPACITY_INC);
+
+                while (delivered < count) {
+                    // 1. Gather
+                    // Do we already have it?
+                    const inHold = bot.holding.filter(i => i.type === type).length;
+                    
+                    if (inHold === 0) {
+                        // Find
+                        const locs = api.findItems(type);
+                        if (!locs || locs.length === 0) {
+                            cb.log(bot.name, `bring(): Could not find ${type}`, 'error');
+                            break;
+                        }
+
+                        // Sort nearest
+                        locs.sort((a, b) => {
+                            const distA = Math.abs(a.x - bot.pos.x) + Math.abs(a.y - bot.pos.y);
+                            const distB = Math.abs(b.x - bot.pos.x) + Math.abs(b.y - bot.pos.y);
+                            return distA - distB;
+                        });
+
+                        // Go
+                        await internalMoveTo(locs[0].x, locs[0].y);
+
+                        // Pick (using internal logic, not the API call to avoid double overhead)
+                        const space = maxCapacity - bot.holding.length;
+                        // Grab as much as we need or can carry
+                        const needed = count - delivered;
+                        const toGrab = Math.min(space, needed, locs[0].count);
+
+                        for(let i=0; i<toGrab; i++) {
+                            const cellInfo = WorldHelper.getCellAt(state, bot.pos.x, bot.pos.y);
+                            if (cellInfo) {
+                                // Try floor
+                                let targetIdx = cellInfo.cell.items.findIndex(it => it.type === type);
+                                if (targetIdx !== -1) {
+                                    await queueAction('TAKE_ONE', targetIdx);
+                                } else if (cellInfo.cell.building && cellInfo.cell.building.output.length > 0) {
+                                    // Try output
+                                    await queueAction('TAKE_ONE'); 
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Return
+                    await internalMoveTo(startX, startY);
+
+                    // 3. Drop and Verify Count
+                    const holdCountBefore = bot.holding.filter(i => i.type === type).length;
+                    
+                    // Drop all items
+                    await queueAction('DROP');
+                    
+                    // Verify what was dropped
+                    const holdCountAfter = bot.holding.filter(i => i.type === type).length;
+                    const amountDropped = holdCountBefore - holdCountAfter;
+                    
+                    delivered += amountDropped;
+                    
+                    // Safety: If we moved to source, tried to pick, moved back, and dropped nothing, break loop.
+                    if (inHold === 0 && amountDropped === 0 && bot.holding.length === 0) {
+                         break;
+                    }
+                }
+            },
+            
+            goTo: async (tile: { x: number, y: number }) => {
+                if (!state.flags.showTutorialBasics) {
+                    throw new Error("Syntax Error: 'goTo()' is only available in New Recruit mode.");
+                }
+                
+                // Convert Grid Coordinates to World Pixels
+                // We assume tile.x and tile.y are absolute grid indices (0..N) provided by inspection
+                // But Wait, WorldHelper inspection returns grid indices relative to room?
+                // The visual Inspector shows "Cell [X, Y]" which are derived from `cell.x/y`.
+                // Actually, `cell.x` is pixel.
+                // The `onSelectTile` in GameCanvas passes index. `GridInspectorModal` uses `cell.x` (pixel).
+                // But users will likely want to use the coordinates shown in the inspector title `[x, y]`?
+                // The Inspector Modal title shows `[cell.x, cell.y]` which are PIXEL coordinates currently in the code!
+                // Wait, `GridInspectorModal.tsx` shows: `[{cell?.x}, {cell?.y}]`.
+                // To be user friendly, let's allow passing an object that matches the structure from inspection.
+                
+                // However, the `internalMoveTo` expects pixels. 
+                // If the user does Ctrl+Click, we will generate code like `await bot.goTo({ x: 123, y: 456 });`
+                // So we just take pixels directly.
+                
+                await internalMoveTo(tile.x, tile.y);
             },
 
             wait: (ms: number) => queueAction('WAIT', ms),
