@@ -74,7 +74,9 @@ export interface Building {
     direction?: 'up' | 'down' | 'left' | 'right';
     holding?: Item | null; 
     // Assembler specific
-    recipe?: string; 
+    recipe?: string;
+    // Power control
+    disabled?: boolean;
 }
 
 export interface GridCell {

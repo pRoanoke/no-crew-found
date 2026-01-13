@@ -18,6 +18,7 @@ export class ConstructionSystem {
         else if (gridType === 'mining') { grid = state.miningGrid; w = MINING_COLS; h = MINING_ROWS; }
         else if (gridType === 'hallway') { grid = state.hallwayGrid; w = HALLWAY_LENGTH_TILES; h = HALLWAY_WIDTH_TILES; }
         else if (gridType === 'buffer') { grid = state.bufferGrid; w = 2; h = 2; } // Buffer dimensions
+        else if (gridType === 'engine') { grid = state.engineGrid; w = 2; h = 2; }
 
         return { grid, w, h };
     }
@@ -92,14 +93,21 @@ export class ConstructionSystem {
         const items = [...cell.items];
         
         const checkCost = (costs: Record<string, number>) => {
+            // TESTING MODE: BUILDINGS ARE FREE
+            return true;
+            /*
             for (const [type, amt] of Object.entries(costs)) {
                 const count = items.filter(i => i.type === type).length;
                 if (count < amt) return false;
             }
             return true;
+            */
         };
 
         const consumeCost = (costs: Record<string, number>) => {
+            // TESTING MODE: BUILDINGS ARE FREE - NO CONSUMPTION
+            return;
+            /*
             let newItems = [...cell.items];
             for (const [type, amt] of Object.entries(costs)) {
                 let needed = amt;
@@ -109,6 +117,7 @@ export class ConstructionSystem {
                 });
             }
             cell.items = newItems;
+            */
         };
 
         if (buildingType === 'CONVEYOR') {
@@ -121,7 +130,8 @@ export class ConstructionSystem {
                     output: [], 
                     progress: 0,
                     direction: direction || 'right',
-                    holding: null
+                    holding: null,
+                    disabled: false
                 };
                 this.autoRotateConveyorNeighbors(grid, index, w, h);
                 cb.log('Construction', 'Conveyor Belt Deployed', 'system');
@@ -191,6 +201,15 @@ export class ConstructionSystem {
         if (cell && cell.building && cell.building.type === 'ASSEMBLER') {
             cell.building.recipe = recipeId;
             cb.log('System', `Assembler recipe set to ${recipeId}`, 'info');
+            cb.save();
+        }
+    }
+
+    static toggleBuildingPower(state: GameState, gridType: string, index: number, cb: IEngineCallbacks) {
+        const { grid } = this.getGridAndDimensions(state, gridType);
+        const cell = grid[index];
+        if (cell && cell.building) {
+            cell.building.disabled = !cell.building.disabled;
             cb.save();
         }
     }

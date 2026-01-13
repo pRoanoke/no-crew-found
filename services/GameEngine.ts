@@ -1,16 +1,4 @@
 
-import { GameState, LogEntry, ModalType, Toast, ResourceType, Bot, GridCell } from '../types';
-import { 
-    MANIPULATOR_UPGRADE_COSTS, BUFFER_UPGRADE_COSTS, BOT_UPGRADE_COSTS, 
-    BASE_BUFFER_STACK, BUFFER_STACK_INC, BASE_BOT_CAPACITY, BOT_CAPACITY_INC,
-    AUTOMATION_READY_CODE_RECRUIT, AUTOMATION_READY_CODE_EXP,
-    DEFAULT_BOT_CODE_RECRUIT, DEFAULT_BOT_CODE_EXP,
-    DEFAULT_MANIPULATOR_CODE, BUILDING_COSTS,
-    STORAGE_COLS, STORAGE_ROWS, QUARTERS_COLS, QUARTERS_ROWS,
-    LAB_COLS, LAB_ROWS, MINING_COLS, MINING_ROWS, HALLWAY_LENGTH_TILES, HALLWAY_WIDTH_TILES,
-    DEFAULT_GLOBAL_CODE_RECRUIT, DEFAULT_GLOBAL_CODE_EXP
-} from '../constants';
-
 import { GameStateManager } from './engine/GameStateManager';
 import { PhysicsSystem } from './engine/PhysicsSystem';
 import { BotSystem, IEngineCallbacks } from './engine/BotSystem';
@@ -18,6 +6,16 @@ import { ManipulatorSystem } from './engine/ManipulatorSystem';
 import { RoomSystem } from './engine/RoomSystem';
 import { ConstructionSystem } from './engine/ConstructionSystem';
 import { EconomySystem } from './engine/EconomySystem';
+import { GameState, LogEntry, ModalType, Toast, Bot, ResourceType } from '../types';
+import { 
+    AUTOMATION_READY_CODE_EXP, 
+    AUTOMATION_READY_CODE_RECRUIT, 
+    DEFAULT_BOT_CODE_EXP, 
+    DEFAULT_BOT_CODE_RECRUIT, 
+    DEFAULT_GLOBAL_CODE_EXP, 
+    DEFAULT_GLOBAL_CODE_RECRUIT, 
+    DEFAULT_MANIPULATOR_CODE 
+} from '../constants';
 
 export class GameEngine {
   public state: GameState;
@@ -256,6 +254,10 @@ export class GameEngine {
       ConstructionSystem.setBuildingRecipe(this.state, gridType, index, recipeId, this.getCallbacks());
   }
 
+  public toggleBuildingPower(gridType: string, index: number) {
+      ConstructionSystem.toggleBuildingPower(this.state, gridType, index, this.getCallbacks());
+  }
+
   public triggerBotExecution(id: string, code?: string, lineOffset?: number) {
       const bot = this.state.bots.find(b => b.id === id);
       if(bot) {
@@ -292,7 +294,7 @@ export class GameEngine {
           bot.overrideCode = undefined; // Clear any temp code
           
           // Clear the pending queue so no NEW actions start
-          // We reject them so they don't hang
+          // We reject with "Execution Halted" so they don't hang
           if (bot.actionQueue.length > 0) {
               bot.actionQueue.forEach(a => a.reject?.("Execution Halted"));
               bot.actionQueue = [];

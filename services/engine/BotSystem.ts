@@ -378,6 +378,7 @@ export class BotSystem {
                 
                 if (bot.holding.length === 0) {
                     action.reject?.("Nothing to drop");
+                    bot.currentAction = null;
                     return;
                 } 
                 
@@ -419,12 +420,48 @@ export class BotSystem {
                 }
                 // ---------------------------
 
+                // --- CONVEYOR LOGIC (SEQUENTIAL) ---
+                if (cellInfo.cell.building && cellInfo.cell.building.type === 'CONVEYOR') {
+                    const belt = cellInfo.cell.building;
+                    
+                    if (!belt.holding) {
+                        // Success: Belt is empty, drop one item
+                        const item = bot.holding.pop();
+                        if (item) {
+                            belt.holding = item;
+                            belt.progress = 0;
+                        }
+                        
+                        // If we are supposed to DROP ALL and still have items
+                        if (action.type === 'DROP' && bot.holding.length > 0) {
+                            // Re-queue action to wait for next slot
+                            // 50 ticks (at 0.02 speed) is the theoretical minimum. 
+                            // We use 900ms (~54 ticks) to be safe and ensure the previous item has vacated the tile logically.
+                            action.remainingTime = 900; 
+                            return; // KEEP ACTIVE, DO NOT RESOLVE
+                        }
+                        
+                        // Done (Empty or DropOne)
+                        action.resolve?.();
+                    } else {
+                        // Fail: Belt is full
+                        // If we are in a sequence (implied by this not being first tick? No simple way to check, 
+                        // but logic implies if we are here and full, we either waited and it didn't clear, or it was full to begin with).
+                        // Requirement: "if there is no more space ... bot just marks drop as complete"
+                        // So we resolve successfully (skipping remaining items).
+                        action.resolve?.();
+                    }
+                    
+                    bot.currentAction = null;
+                    bot.currentLine = undefined;
+                    return;
+                }
+                // -----------------------------------
+
                 const count = action.type === 'DROP_ONE' ? 1 : bot.holding.length;
                 let carboniteDropped = false;
 
-                // ATTEMPT DROP LOOP
-                // We drop until we run out of items OR the target is full.
-                // We do NOT block/wait. We just resolve().
+                // ATTEMPT DROP LOOP (Floor / Machines)
                 for(let i=0; i<count; i++) {
                     if (bot.holding.length > 0) {
                         let canDrop = false;
@@ -434,7 +471,11 @@ export class BotSystem {
                             const cap = b.type === 'CHEST' ? 20 : 5;
                             if (b.inventory.length < cap) canDrop = true;
                         } else {
-                            if (cellInfo.cell.items.length < limit || cellInfo.type === 'engine') canDrop = true;
+                            // Floor Drop
+                            // ONLY allow floor drop if NO building is present
+                            if (!cellInfo.cell.building) {
+                                if (cellInfo.cell.items.length < limit || cellInfo.type === 'engine') canDrop = true;
+                            }
                         }
 
                         if (canDrop) {
@@ -489,28 +530,47 @@ export class BotSystem {
                 } else {
                     const costs = BUILDING_COSTS[buildingType as keyof typeof BUILDING_COSTS];
                     
-                    // Check Costs on floor
-                    const items = [...cellInfo.cell.items];
+                    // --- HYBRID COST CHECK (Floor + Inventory) ---
+                    // Combine valid items from floor and bot hand
+                    const floorItems = [...cellInfo.cell.items];
+                    const handItems = [...bot.holding];
+                    const pool = [...floorItems, ...handItems]; // Virtual pool for check
+                    
                     let canBuild = true;
                     
                     for (const [resType, amt] of Object.entries(costs)) {
-                        const count = items.filter(i => i.type === resType).length;
+                        const count = pool.filter(i => i.type === resType).length;
                         if (count < amt) { canBuild = false; break; }
                     }
 
                     if (!canBuild) {
-                         action.reject?.("Construction failed: Insufficient resources on tile");
+                         action.reject?.("Construction failed: Insufficient resources (Check floor and inventory)");
                     } else {
-                        // Consume Resources
-                        let newItems = [...cellInfo.cell.items];
+                        // CONSUME RESOURCES
+                        // Priority: Consume from Floor first, then Hand.
                         for (const [resType, amt] of Object.entries(costs)) {
                             let needed = amt;
-                            newItems = newItems.filter(i => {
-                                if (i.type === resType && needed > 0) { needed--; return false; }
-                                return true;
-                            });
+                            
+                            // 1. Remove from Floor
+                            for (let i = cellInfo.cell.items.length - 1; i >= 0; i--) {
+                                if (needed <= 0) break;
+                                if (cellInfo.cell.items[i].type === resType) {
+                                    cellInfo.cell.items.splice(i, 1);
+                                    needed--;
+                                }
+                            }
+                            
+                            // 2. Remove from Hand
+                            if (needed > 0) {
+                                for (let i = bot.holding.length - 1; i >= 0; i--) {
+                                    if (needed <= 0) break;
+                                    if (bot.holding[i].type === resType) {
+                                        bot.holding.splice(i, 1);
+                                        needed--;
+                                    }
+                                }
+                            }
                         }
-                        cellInfo.cell.items = newItems;
 
                         // Create Building
                         if (buildingType === 'CONVEYOR') {

@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Building } from '../../types';
 
 interface ConveyorModalProps {
@@ -7,10 +7,17 @@ interface ConveyorModalProps {
     onClose: () => void;
     onRotate: (dir: 'up' | 'down' | 'left' | 'right') => void;
     onDemolish?: () => void;
+    onTogglePower?: () => void;
 }
 
-const ConveyorModal: React.FC<ConveyorModalProps> = ({ building, onClose, onRotate, onDemolish }) => {
+const ConveyorModal: React.FC<ConveyorModalProps> = ({ building, onClose, onRotate, onDemolish, onTogglePower }) => {
     const dir = building.direction || 'right';
+    const [isDisabled, setIsDisabled] = useState(!!building.disabled);
+
+    const handleToggle = () => {
+        setIsDisabled(!isDisabled);
+        if (onTogglePower) onTogglePower();
+    };
     
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
@@ -23,18 +30,24 @@ const ConveyorModal: React.FC<ConveyorModalProps> = ({ building, onClose, onRota
                     <div className="text-4xl">⟳</div>
                 </div>
 
-                <div className="bg-black/30 p-4 rounded border border-slate-700 mb-6 flex items-center justify-center min-h-[80px]">
+                <div className={`bg-black/30 p-4 rounded border ${isDisabled ? 'border-red-900/50' : 'border-slate-700'} mb-6 flex flex-col items-center justify-center min-h-[80px] relative overflow-hidden transition-colors`}>
+                    {isDisabled && (
+                        <div className="absolute inset-0 bg-red-900/20 flex items-center justify-center pointer-events-none">
+                            <span className="text-red-500 font-bold text-xs uppercase tracking-widest border border-red-500 px-2 py-1 rounded rotate-[-10deg]">STOPPED</span>
+                        </div>
+                    )}
+                    
                     {building.holding ? (
-                        <div className="text-center">
+                        <div className="text-center z-10">
                             <div className="text-[10px] text-slate-500 uppercase font-bold mb-1">Current Load</div>
                             <div className="text-lg font-mono text-white">{building.holding.type}</div>
                         </div>
                     ) : (
-                        <span className="text-slate-600 text-xs italic">Belt Empty</span>
+                        <span className="text-slate-600 text-xs italic z-10">Belt Empty</span>
                     )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 mb-6 max-w-[200px] mx-auto">
+                <div className="grid grid-cols-3 gap-2 mb-6 max-w-[200px] mx-auto relative">
                     <div></div>
                     <button 
                         onClick={() => onRotate('up')} 
@@ -50,9 +63,18 @@ const ConveyorModal: React.FC<ConveyorModalProps> = ({ building, onClose, onRota
                     >
                         ←
                     </button>
+                    
+                    {/* CENTER TOGGLE BUTTON */}
                     <div className="flex items-center justify-center">
-                        <div className="w-4 h-4 rounded-full bg-slate-700"></div>
+                        <button 
+                            onClick={handleToggle}
+                            className={`w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all shadow-lg ${isDisabled ? 'bg-red-600 border-red-400 text-white animate-pulse' : 'bg-green-600 border-green-400 text-white'}`}
+                            title={isDisabled ? "Resume Belt" : "Stop Belt"}
+                        >
+                            {isDisabled ? '❚❚' : '▶'}
+                        </button>
                     </div>
+
                     <button 
                         onClick={() => onRotate('right')} 
                         className={`w-12 h-12 rounded border-2 flex items-center justify-center font-bold text-xl transition-all ${dir === 'right' ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-500 hover:bg-slate-700 hover:text-white'}`}

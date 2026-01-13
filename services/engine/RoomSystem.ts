@@ -39,7 +39,7 @@ export class RoomSystem {
             grid.forEach(cell => {
                 if (cell.building && cell.building.type === 'CONVEYOR') {
                     const conv = cell.building;
-                    if (!conv.direction) return;
+                    if (!conv.direction || conv.disabled) return; // SKIP IF DISABLED
                     
                     // Initialize progress if needed
                     if (typeof conv.progress !== 'number') conv.progress = 0;
@@ -128,8 +128,16 @@ export class RoomSystem {
                                     if (nextB.type === 'CONVEYOR') {
                                         if (!nextB.holding) {
                                             nextB.holding = conv.holding;
-                                            // Carry over overflow progress for smooth visual animation
-                                            nextB.progress = conv.progress - 1.0; 
+                                            
+                                            // SMOOTH TRANSITION LOGIC
+                                            if (conv.direction === nextB.direction) {
+                                                // Aligned: Maintain momentum
+                                                nextB.progress = conv.progress - 1.0; 
+                                            } else {
+                                                // Perpendicular/Corner: Drop to Center to avoid "sliding from back" visual bug
+                                                nextB.progress = 0.5;
+                                            }
+                                            
                                             pushed = true;
                                         }
                                     } 
@@ -164,20 +172,23 @@ export class RoomSystem {
                     
                     // 2. PULL LOGIC (If empty)
                     if (!conv.holding) {
-                        // Check inputs in order of visual preference: Back, Left, Right (Relative to conveyor facing)
+                        // STRICT PULL: Only pull from the tile DIRECTLY BEHIND this conveyor.
+                        // Do not check sides. Machines must output into the back of a conveyor to load it.
+                        // Side-loading is only permitted if a Conveyor pushes into the side (handled by Push logic above).
                         
                         // Helper to extract item from source
-                        const tryPullFrom = (neighbor: { cell: GridCell, type: string } | null, requireConveyorFacingUs: boolean) => {
+                        const tryPullFrom = (neighbor: { cell: GridCell, type: string } | null) => {
                             if (!neighbor || !neighbor.cell) return false;
                             
                             const nb = neighbor.cell.building;
                             if (nb) {
-                                // If it's a conveyor, it MUST be pointing at us to be a valid input
+                                // If it's a conveyor, it MUST be pointing at us to be a valid input.
+                                // However, Conveyors push, so we don't need to pull from them actively here.
                                 if (nb.type === 'CONVEYOR') {
-                                    return false; // Conveyors push, don't pull
+                                    return false; 
                                 }
                                 
-                                // If it's a Machine/Chest, we PULL from it (it doesn't push)
+                                // If it's a Machine/Chest, we PULL from it (since they don't push)
                                 if (nb.type === 'CHEST') {
                                     if (nb.inventory.length > 0) {
                                         conv.holding = nb.inventory.shift() || null;
@@ -201,19 +212,7 @@ export class RoomSystem {
                         const backDir = RoomSystem.getOppositeDir(conv.direction);
                         const backSource = WorldHelper.getNeighbor(state, cell, backDir);
                         
-                        if (tryPullFrom(backSource, false)) return;
-
-                        // SIDE LOADING LOGIC
-                        // Map relative Left/Right based on current direction
-                        const sides = RoomSystem.getRelativeSides(conv.direction);
-                        
-                        // Try Left
-                        const leftSource = WorldHelper.getNeighbor(state, cell, sides.left);
-                        if (tryPullFrom(leftSource, false)) return;
-
-                        // Try Right
-                        const rightSource = WorldHelper.getNeighbor(state, cell, sides.right);
-                        if (tryPullFrom(rightSource, false)) return;
+                        tryPullFrom(backSource);
                     }
                 }
             });

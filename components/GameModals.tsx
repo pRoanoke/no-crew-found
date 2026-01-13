@@ -96,8 +96,9 @@ const GameModals: React.FC<GameModalsProps> = ({
                       <ConveyorModal 
                           building={building} 
                           onClose={onClose} 
-                          onRotate={(dir) => engine.rotateConveyor(selectedGridType || 'storage', selectedStorageIndex, dir)}
+                          onRotate={(dir: any) => engine.rotateConveyor(selectedGridType || 'storage', selectedStorageIndex, dir)}
                           onDemolish={demolishHandler}
+                          onTogglePower={() => engine.toggleBuildingPower(selectedGridType || 'storage', selectedStorageIndex)}
                       />
                   );
               }

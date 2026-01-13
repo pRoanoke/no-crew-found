@@ -12,7 +12,7 @@ import { getMouseWorldCoords, getHitTarget } from './interaction';
 
 // Renderers
 import { drawBacking, drawGrids, drawDoor, drawEngines, drawLockedBulkhead, drawShipHull } from './render/ship';
-import { drawResourceSprite, drawGridZone } from './render/objects';
+import { drawResourceSprite, drawGridBuildings, drawGridItems } from './render/objects';
 import { drawBots, drawManipulator } from './render/units';
 import { drawParticles, drawFlashes, drawFogOverlay } from './render/vfx';
 
@@ -247,13 +247,23 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             drawBacking(ctx);
             drawGrids(ctx, s, pulse, hasFuel);
             
-            drawGridZone(ctx, s.bufferGrid, s);
-            drawGridZone(ctx, s.engineGrid, s);
-            drawGridZone(ctx, s.hallwayGrid, s);
-            drawGridZone(ctx, s.storageGrid, s);
-            drawGridZone(ctx, s.quartersGrid, s);
-            drawGridZone(ctx, s.labGrid, s);
-            drawGridZone(ctx, s.miningGrid, s);
+            // PASS 1: Buildings (Background)
+            drawGridBuildings(ctx, s.bufferGrid, s);
+            drawGridBuildings(ctx, s.engineGrid, s);
+            drawGridBuildings(ctx, s.hallwayGrid, s);
+            drawGridBuildings(ctx, s.storageGrid, s);
+            drawGridBuildings(ctx, s.quartersGrid, s);
+            drawGridBuildings(ctx, s.labGrid, s);
+            drawGridBuildings(ctx, s.miningGrid, s);
+
+            // PASS 2: Items (Foreground) - Fixes Clipping Animation
+            drawGridItems(ctx, s.bufferGrid, s);
+            drawGridItems(ctx, s.engineGrid, s);
+            drawGridItems(ctx, s.hallwayGrid, s);
+            drawGridItems(ctx, s.storageGrid, s);
+            drawGridItems(ctx, s.quartersGrid, s);
+            drawGridItems(ctx, s.labGrid, s);
+            drawGridItems(ctx, s.miningGrid, s);
 
             // Hint Flash
             if (!s.flags.carboniteDelivered) {
@@ -297,7 +307,6 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             drawShipHull(ctx);
             
             const isBroken = s.manipulator.crashed;
-            // Draw manipulator with simple visibility check (removed strict tutorial check to allow experienced mode visibility)
             drawManipulator(ctx, s.manipulator, showSensor && editorUnlocked, !!isBroken);
 
             ctx.restore(); 

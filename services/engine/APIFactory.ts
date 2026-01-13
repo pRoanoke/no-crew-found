@@ -58,8 +58,49 @@ export class APIFactory {
                     const raw = cb.getCallerLine();
                     if(raw !== -1) cb.emitLineChange('manipulator', cb.getRelativeLine(raw));
 
+                    let targetId: string | null = null;
+
+                    // 1. ARG IS ID OBJECT
                     if (arg && arg.id) {
-                        const res = state.resources.find(r => r.id === arg.id);
+                        targetId = arg.id;
+                    } 
+                    // 2. ARG IS COORDINATES {x, y}
+                    else if (arg && typeof arg.x === 'number' && typeof arg.y === 'number') {
+                        // Find closest resource to point
+                        const r = (SENSOR_RADIUS_BASE + man.rangeLevel * 2) * CELL_SIZE;
+                        const rSq = r * r;
+                        let bestDist = Infinity;
+                        let bestRes = null;
+
+                        state.resources.forEach(res => {
+                            // First check if resource is in range of manipulator
+                            const dx = res.pos.x - man.pos.x;
+                            const dy = res.pos.y - man.pos.y;
+                            if ((dx*dx + dy*dy) <= rSq && isInCone(dx, dy)) {
+                                // Now check distance to TARGET POINT
+                                const dtx = res.pos.x - arg.x;
+                                const dty = res.pos.y - arg.y;
+                                const dist = dtx*dtx + dty*dty;
+                                
+                                // Must be reasonably close to target point (e.g. within 30px) to consider it a "click" on that item
+                                if (dist < 900 && dist < bestDist) {
+                                    bestDist = dist;
+                                    bestRes = res;
+                                }
+                            }
+                        });
+
+                        if (bestRes) {
+                            targetId = bestRes.id;
+                        } else {
+                            cb.log('Manipulator', 'No target found at coordinates.', 'error');
+                            resolve(false);
+                            return;
+                        }
+                    }
+
+                    if (targetId) {
+                        const res = state.resources.find(r => r.id === targetId);
                         if (res) {
                             // VALIDATE RANGE AND CONE AGAIN
                             const r = (SENSOR_RADIUS_BASE + man.rangeLevel * 2) * CELL_SIZE;
@@ -73,7 +114,7 @@ export class APIFactory {
                                 return;
                             }
 
-                            man.targetResourceId = arg.id;
+                            man.targetResourceId = targetId;
 
                             // --- PREDICTIVE AIMING ---
                             // Calculate where the arm will be when it extends

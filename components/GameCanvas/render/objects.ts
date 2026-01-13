@@ -201,14 +201,15 @@ const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, state: G
     }
     else if (c.building.type === 'CONVEYOR') {
         const { bend, rot } = getConveyorVisuals(c, state);
+        const isDisabled = !!c.building.disabled;
         
         ctx.rotate(rot);
 
         const beltWidth = 18;
-        const railColor = '#334155';
+        const railColor = isDisabled ? '#475569' : '#334155';
         const trackColor = '#0f172a';
-        const plateColor = '#1e293b';
-        const arrowColor = '#38bdf8';
+        const plateColor = isDisabled ? '#334155' : '#1e293b';
+        const arrowColor = isDisabled ? '#475569' : '#38bdf8';
 
         ctx.lineCap = 'butt';
 
@@ -230,7 +231,7 @@ const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, state: G
         ctx.strokeStyle = plateColor;
         ctx.lineWidth = beltWidth - 4; 
         ctx.setLineDash([2, 6]); 
-        const animOffset = (Date.now() / 40) % 8; 
+        const animOffset = isDisabled ? 0 : (Date.now() / 40) % 8; 
         ctx.lineDashOffset = -animOffset;
         ctx.stroke();
         ctx.setLineDash([]); 
@@ -244,65 +245,62 @@ const drawBuildingSprite = (ctx: CanvasRenderingContext2D, c: GridCell, state: G
         ctx.stroke();
         ctx.globalAlpha = 1.0;
         ctx.setLineDash([]);
+        
+        if (isDisabled) {
+            ctx.fillStyle = 'rgba(255, 0, 0, 0.2)';
+            ctx.fillRect(-12, -12, 24, 24);
+        }
     }
     
     ctx.restore();
 };
 
-export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[], state: GameState) => {
+export const drawGridBuildings = (ctx: CanvasRenderingContext2D, grid: GridCell[], state: GameState) => {
+    grid.forEach(c => {
+        if (!c.unlocked || !c.building) return;
+        drawBuildingSprite(ctx, c, state);
+    });
+};
+
+export const drawGridItems = (ctx: CanvasRenderingContext2D, grid: GridCell[], state: GameState) => {
     grid.forEach(c => {
         if (!c.unlocked) return;
 
-        // 1. Draw Building
-        if (c.building) {
-            drawBuildingSprite(ctx, c, state);
+        // 1. Draw Conveyor Item (On top of building layer)
+        if (c.building && c.building.type === 'CONVEYOR' && c.building.holding) {
+            const { bend, rot } = getConveyorVisuals(c, state);
+            const p = c.building.progress || 0;
             
-            // Conveyor Item
-            if (c.building.type === 'CONVEYOR' && c.building.holding) {
-                const { bend, rot } = getConveyorVisuals(c, state);
-                const p = c.building.progress || 0;
-                
-                ctx.save();
-                ctx.translate(c.x, c.y);
-                ctx.rotate(rot);
+            ctx.save();
+            ctx.translate(c.x, c.y);
+            ctx.rotate(rot);
 
-                // ANIMATE ITEM POSITION BASED ON BEND
-                if (bend === 0) {
-                    // Straight: Move from Left (-12) to Right (12)
-                    // Note: visual context rotates so "Forward" is positive X
-                    const x = (p * 24) - 12;
-                    ctx.translate(x, 0);
-                } else if (bend === -1) {
-                    // Left Input: Curve from Bottom (0, 12) to Right (12, 0) relative to rotated context?
-                    // "Left Input" in visual calculation means input is at (-90 deg). 
-                    // Visual context: Forward is Right (0 deg).
-                    // Left (visually) is Top (-90 deg) in canvas coords (y is down).
-                    // In canvas: rot aligns output to Right (0 rad).
-                    // "Left Input" means source is at -PI/2.
-                    // Visual calculation: arc center at (12, -12).
-                    // Angle moves from PI (180) to PI/2 (90).
-                    const radius = 12;
-                    const angle = Math.PI - (p * (Math.PI / 2)); 
-                    const x = 12 + Math.cos(angle) * radius;
-                    const y = -12 + Math.sin(angle) * radius;
-                    ctx.translate(x, y);
-                } else if (bend === 1) {
-                    // Right Input: Curve from Bottom (+90 deg).
-                    // Visual calculation: arc center at (12, 12).
-                    // Angle moves from PI (180) to 3PI/2 (270).
-                    const radius = 12;
-                    const angle = Math.PI + (p * (Math.PI / 2));
-                    const x = 12 + Math.cos(angle) * radius;
-                    const y = 12 + Math.sin(angle) * radius;
-                    ctx.translate(x, y);
-                }
-                
-                ctx.scale(0.65, 0.65);
-                // Counter-rotate item so it stays upright
-                ctx.rotate(-rot);
-                drawItemShape(ctx, c.building.holding.type);
-                ctx.restore();
+            // ANIMATE ITEM POSITION BASED ON BEND
+            if (bend === 0) {
+                // Straight: Move from Left (-12) to Right (12)
+                const x = (p * 24) - 12;
+                ctx.translate(x, 0);
+            } else if (bend === -1) {
+                // Curve logic
+                const radius = 12;
+                const angle = Math.PI - (p * (Math.PI / 2)); 
+                const x = 12 + Math.cos(angle) * radius;
+                const y = -12 + Math.sin(angle) * radius;
+                ctx.translate(x, y);
+            } else if (bend === 1) {
+                // Curve logic
+                const radius = 12;
+                const angle = Math.PI + (p * (Math.PI / 2));
+                const x = 12 + Math.cos(angle) * radius;
+                const y = 12 + Math.sin(angle) * radius;
+                ctx.translate(x, y);
             }
+            
+            ctx.scale(0.65, 0.65);
+            // Counter-rotate item so it stays upright
+            ctx.rotate(-rot);
+            drawItemShape(ctx, c.building.holding.type);
+            ctx.restore();
         }
 
         // 2. Draw Floor Items (Stacks) - IMPROVED VISIBILITY
@@ -365,4 +363,9 @@ export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[], st
             ctx.restore();
         }
     });
+};
+
+export const drawGridZone = (ctx: CanvasRenderingContext2D, grid: GridCell[], state: GameState) => {
+    drawGridBuildings(ctx, grid, state);
+    drawGridItems(ctx, grid, state);
 };
